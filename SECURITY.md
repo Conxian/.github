@@ -46,10 +46,10 @@ These are target timelines, not guarantees. Complex issues may require staged mi
 
 | Severity | Acknowledgement target | Triage update target | Remediation target                  |
 | -------- | ---------------------- | -------------------- | ----------------------------------- |
-| Critical | 24 hours               | 72 hours             | Mitigation ASAP, target <= 7 days   |
-| High     | 72 hours               | 5 business days      | Target <= 30 days                   |
-| Medium   | 5 business days        | 10 business days     | Target <= 90 days                   |
-| Low      | 10 business days       | 15 business days     | Scheduled as planned hardening work |
+| Critical | 3 business days        | 10 business days     | Best effort; target <= 30 days      |
+| High     | 5 business days        | 15 business days     | Target <= 60 days                   |
+| Medium   | 10 business days       | 20 business days     | Target <= 120 days                  |
+| Low      | 15 business days       | 30 business days     | Scheduled as planned hardening work |
 
 ## Safe Harbor and Coordinated Disclosure
 
