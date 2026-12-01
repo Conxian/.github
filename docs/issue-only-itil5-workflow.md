@@ -53,6 +53,21 @@ Use only this workflow vocabulary:
 
 Other contextual labels such as `governance`, `Release`, or repository-specific domain labels may be added, but they do not replace the required workflow labels.
 
+## Ratified repository mappings
+
+A repository that has ratified its own implementation of this baseline uses that vocabulary. The ratified mapping **is** the implementation, not an exception, and it is not combined with the default `status:*` / seven-type set. Introducing both spellings for one dimension makes a label filter unreliable, which is exactly what the vocabulary is meant to prevent.
+
+### `conxian-business` — `state:*` + ten `type:*`
+
+- **Authority:** [`conxian-business/docs/operations/GITHUB_BUSINESS_OPERATIONS_WORKFLOW.md`](https://github.com/Conxian/conxian-business/blob/main/docs/operations/GITHUB_BUSINESS_OPERATIONS_WORKFLOW.md) — owner decision, Business #1695, effective 4 November 2026 — enforced by [`scripts/verify_issue_label_taxonomy.py`](https://github.com/Conxian/conxian-business/blob/main/scripts/verify_issue_label_taxonomy.py).
+- **Status dimension:** `state:*` — `state:intake`, `state:qualified`, `state:planned`, `state:in-progress`, `state:blocked`, `state:verification`, `state:accepted`. The `status:*` labels above are **not** used in `conxian-business`.
+- **Type dimension (ten):** `type:strategy`, `type:sales`, `type:customer-success`, `type:incident`, `type:problem`, `type:change`, `type:risk`, `type:research`, `type:finance`, `type:governance` — instead of the seven ITIL5 types. `type:ops` is deprecated drift.
+- **Evidence / lifecycle:** unchanged (`evidence:*`, `lifecycle:*`).
+- **Cross-reference mapping:** `status:triage` ↔ `state:intake`, `status:in-progress` ↔ `state:in-progress`, `status:blocked` ↔ `state:blocked`, `status:needs-review` ↔ `state:verification`.
+- **Rule:** one spelling per dimension. Do not add `status:*`, `type:service-request`, `type:control` or `type:improvement` to a `conxian-business` issue.
+
+Repositories without a ratified mapping use the default vocabulary above (`status:*` and the seven types).
+
 ### Severity is not priority
 
 **Severity** describes observed impact, such as the extent of an incident or security finding. Record it in the issue body or the private security process; this baseline does not add severity labels. **Priority** determines response and sequencing after considering severity, urgency, risk, dependencies, and available capacity:
