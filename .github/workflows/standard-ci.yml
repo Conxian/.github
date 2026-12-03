@@ -114,3 +114,40 @@ jobs:
             exit 1
           fi
           echo "Toolchain guard passed: Node 26 standard enforced."
+
+  # The composite action in this repository is consumed by deploying repositories, so its
+  # behaviour is checked here rather than only where it is used.
+  deployment-manifest-action:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Unit tests for the manifest emitter
+        run: python3 -m unittest discover -s actions/emit-deployment-manifest -p 'test_*.py' -v
+      - name: Validate the composite action definition
+        run: |
+          python3 - <<'PY'
+          import yaml
+          doc = yaml.safe_load(open('actions/emit-deployment-manifest/action.yml'))
+          assert doc['runs']['using'] == 'composite', 'must be a composite action'
+          required = {'repo', 'service', 'version', 'commit-sha', 'artifact', 'artifact-name', 'checks'}
+          missing = required - set(doc['inputs'])
+          assert not missing, f'missing inputs: {sorted(missing)}'
+          assert all(doc['inputs'][k].get('required') is True for k in required), 'required inputs must be marked required'
+          print('composite action definition is valid')
+          PY
+      - name: Fail closed when a check did not pass
+        run: |
+          set -euo pipefail
+          printf 'binary\n' > /tmp/artifact.bin
+          if python3 actions/emit-deployment-manifest/emit_deployment_manifest.py \
+              --repo Conxian/example --service example --version 1.0.0 \
+              --commit-sha "$(printf 'a%.0s' $(seq 40))" --artifact /tmp/artifact.bin \
+              --artifact-name example --check deploy=passed --check live=failed \
+              --out-dir /tmp/out; then
+            echo "::error::emitter accepted a failed check"; exit 1
+          fi
+          test ! -d /tmp/out && echo "nothing written, as required"

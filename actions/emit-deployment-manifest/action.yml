@@ -1,0 +1,130 @@
+name: Emit deployment manifest
+description: >-
+  Emits the deployment-manifest and verification-result instances required by the PaaS
+  contract spine (conxius-platform/schemas). Fails closed: a missing artifact, a malformed
+  digest, or any check that did not pass writes nothing, so a failed deploy can never be
+  recorded as a successful one.
+
+  The caller publishes the output to a `deployment-manifests` branch in its own public
+  repository. Consumers read it anonymously, so no cross-repository credential exists.
+
+  Pin this action by commit SHA. A branch reference would let a change to this repository
+  alter what every deploying repository records.
+
+inputs:
+  repo:
+    description: 'Repository that deployed, as owner/repo.'
+    required: true
+  service:
+    description: 'File stem for the emitted instances. Must match the consumer manifest source.'
+    required: true
+  version:
+    description: 'Version being deployed. Must be semver, optionally v-prefixed.'
+    required: true
+  commit-sha:
+    description: 'Full 40-character SHA that was deployed.'
+    required: true
+  artifact:
+    description: 'Path to the deployed artifact. Hashed to produce the recorded checksum.'
+    required: true
+  artifact-name:
+    description: 'Human-readable artifact name.'
+    required: true
+  checks:
+    description: >-
+      Newline-separated NAME=STATUS pairs describing the checks that gated this deploy.
+      Every status must be `passed`; anything else writes nothing.
+    required: true
+  environment:
+    description: 'dev, staging, production, testnet or preview.'
+    required: false
+    default: production
+  trigger:
+    description: 'tag, push, manual, scheduled or promotion.'
+    required: false
+    default: manual
+  artifact-type:
+    description: 'docker-image, npm-package, nixos-config, static-site, binary or wasm-bundle.'
+    required: false
+    default: binary
+  artifact-reference:
+    description: 'Where the artifact lives, e.g. an install path or a provider deployment id.'
+    required: false
+    default: ''
+  evidence-uri:
+    description: 'Link to the run that produced the checks.'
+    required: false
+    default: ''
+  out-dir:
+    description: 'Directory for the emitted files. Defaults to $RUNNER_TEMP/manifests.'
+    required: false
+    default: ''
+
+outputs:
+  manifest-path:
+    description: 'Path to the emitted deployment manifest.'
+    value: ${{ steps.emit.outputs.manifest-path }}
+  result-path:
+    description: 'Path to the emitted verification result.'
+    value: ${{ steps.emit.outputs.result-path }}
+
+runs:
+  using: composite
+  steps:
+    - id: emit
+      shell: bash
+      # Inputs are passed through the environment and expanded as quoted arguments. Nothing
+      # is interpolated into the script body, so a value cannot become shell syntax.
+      env:
+        IN_REPO: ${{ inputs.repo }}
+        IN_SERVICE: ${{ inputs.service }}
+        IN_VERSION: ${{ inputs.version }}
+        IN_COMMIT_SHA: ${{ inputs.commit-sha }}
+        IN_ARTIFACT: ${{ inputs.artifact }}
+        IN_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+        IN_ARTIFACT_TYPE: ${{ inputs.artifact-type }}
+        IN_ARTIFACT_REFERENCE: ${{ inputs.artifact-reference }}
+        IN_CHECKS: ${{ inputs.checks }}
+        IN_ENVIRONMENT: ${{ inputs.environment }}
+        IN_TRIGGER: ${{ inputs.trigger }}
+        IN_EVIDENCE_URI: ${{ inputs.evidence-uri }}
+        IN_OUT_DIR: ${{ inputs.out-dir }}
+      run: |
+        set -euo pipefail
+
+        out_dir="${IN_OUT_DIR:-${RUNNER_TEMP}/manifests}"
+        args=(
+          --repo "${IN_REPO}"
+          --service "${IN_SERVICE}"
+          --version "${IN_VERSION}"
+          --commit-sha "${IN_COMMIT_SHA}"
+          --artifact "${IN_ARTIFACT}"
+          --artifact-name "${IN_ARTIFACT_NAME}"
+          --artifact-type "${IN_ARTIFACT_TYPE}"
+          --environment "${IN_ENVIRONMENT}"
+          --trigger "${IN_TRIGGER}"
+          --out-dir "${out_dir}"
+        )
+        if [ -n "${IN_ARTIFACT_REFERENCE}" ]; then
+          args+=(--artifact-reference "${IN_ARTIFACT_REFERENCE}")
+        fi
+        if [ -n "${IN_EVIDENCE_URI}" ]; then
+          args+=(--evidence-uri "${IN_EVIDENCE_URI}")
+        fi
+
+        checks_seen=0
+        while IFS= read -r line; do
+          line="${line%$'\r'}"
+          [ -z "${line}" ] && continue
+          args+=(--check "${line}")
+          checks_seen=$((checks_seen + 1))
+        done <<< "${IN_CHECKS}"
+        if [ "${checks_seen}" -eq 0 ]; then
+          echo "error: no checks supplied; a manifest without verification is a claim" >&2
+          exit 2
+        fi
+
+        python3 "${GITHUB_ACTION_PATH}/emit_deployment_manifest.py" "${args[@]}"
+
+        echo "manifest-path=${out_dir}/${IN_SERVICE}.json" >> "${GITHUB_OUTPUT}"
+        echo "result-path=${out_dir}/${IN_SERVICE}.verification.json" >> "${GITHUB_OUTPUT}"
