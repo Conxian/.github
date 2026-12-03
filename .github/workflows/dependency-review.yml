@@ -22,9 +22,6 @@ on:
         required: false
         type: string
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 permissions:
   contents: read
 
@@ -33,27 +30,10 @@ jobs:
     runs-on: ubuntu-latest
     if: github.repository != 'Conxian/.github'
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          fetch-depth: 0
-      - name: Setup Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 26
+      # The policy lives in the action, not here, so the reusable-workflow consumers
+      # (conxian-gateway) and the direct-action consumers enforce the same licence set.
       - name: Dependency Review
-        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+        uses: Conxian/.github/actions/dependency-review@b4a2fac440b72fb9c20861df7489e937a9b47326
         with:
-          base-ref: ${{ github.event.pull_request.base.sha || inputs.base-ref }}
-          head-ref: ${{ github.event.pull_request.head.sha || inputs.head-ref }}
-          fail-on-severity: high
-          # One licence policy for the estate, defined here rather than copied into each
-          # repository. Before this, only conxian-nexus denied copyleft; the six other
-          # repositories ran a "dependency review" that checked no licences at all, so the
-          # same dependency was compliant in one repository and forbidden in another.
-          #
-          # Copyleft is declined because these are build tools that execute with repository
-          # credentials: the licence is part of the supply-chain posture, not a formality.
-          # Swatinem/rust-cache (LGPL-3.0) was the first casualty and was replaced with
-          # actions/cache (MIT).
-          deny-licenses: GPL-2.0, GPL-3.0, LGPL-2.1, LGPL-3.0, AGPL-3.0
+          base-ref: ${{ inputs.base-ref }}
+          head-ref: ${{ inputs.head-ref }}
