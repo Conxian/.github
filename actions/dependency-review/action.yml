@@ -1,0 +1,42 @@
+name: Estate dependency and licence review
+description: >-
+  The single definition of the estate's dependency-review policy.
+
+  Repositories call this action instead of copying `fail-on-severity` and `deny-licenses` into
+  their own workflow, so the policy has one owner. Before it existed, one repository denied
+  copyleft, six ran a "dependency review" that checked no licences at all, and one pinned a
+  shared workflow revision that predated the denylist — the same dependency was compliant in
+  one repository and forbidden in the next.
+
+  Copyleft is declined because these dependencies are build tools that execute with repository
+  credentials: the licence is part of the supply-chain posture, not a formality.
+  Swatinem/rust-cache (LGPL-3.0) was the first casualty and was replaced with actions/cache (MIT).
+
+  Pin this action by commit SHA. `conxian-business/scripts/verify_licence_policy_conformance.py`
+  fails when a consumer's pin predates the current policy, so a stale pin is a red build rather
+  than silent erosion.
+
+inputs:
+  fail-on-severity:
+    description: Lowest advisory severity that fails the job.
+    required: false
+    default: high
+  base-ref:
+    description: Base ref/SHA to compare from when the pull_request context is unavailable.
+    required: false
+    default: ''
+  head-ref:
+    description: Head ref/SHA to compare to when the pull_request context is unavailable.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Dependency Review
+      uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+      with:
+        fail-on-severity: ${{ inputs.fail-on-severity }}
+        deny-licenses: GPL-2.0, GPL-3.0, LGPL-2.1, LGPL-3.0, AGPL-3.0
+        base-ref: ${{ inputs.base-ref || github.event.pull_request.base.sha }}
+        head-ref: ${{ inputs.head-ref || github.event.pull_request.head.sha }}
