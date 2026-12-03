@@ -180,3 +180,44 @@ jobs:
             echo "::error::rollback proceeded without a credential"; exit 1
           fi
           echo "refused without a credential, as required"
+
+  docs-link-check-action:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Unit tests for the link checker
+        run: python3 -m unittest discover -s actions/docs-link-check -p 'test_*.py' -v
+      - name: Validate the composite action definition
+        run: |
+          python3 - <<'PY'
+          import yaml
+          doc = yaml.safe_load(open('actions/docs-link-check/action.yml'))
+          assert doc['runs']['using'] == 'composite'
+          assert doc['inputs']['docs-dir']['default'] == 'docs'
+          print('docs-link-check action definition is valid')
+          PY
+      - name: Fails on a broken link, passes when recorded
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          mkdir -p "$work/docs" "$work/ops"
+          printf '# a\n' > "$work/docs/present.md"
+          printf '[x](./gone.md)\n' > "$work/docs/a.md"
+          cd "$work"
+          if python3 "$GITHUB_WORKSPACE/actions/docs-link-check/verify_doc_links.py" \
+               --docs docs --exceptions ops/doc-link-exceptions.json; then
+            echo "::error::a broken link was accepted"; exit 1
+          fi
+          python3 - "$work" <<'PY'
+          import json, sys, pathlib
+          root = pathlib.Path(sys.argv[1])
+          (root / "ops/doc-link-exceptions.json").write_text(json.dumps(
+              {"exceptions": [{"link": "docs/a.md -> ./gone.md", "reason": "t", "tracking": "#1"}]}))
+          PY
+          python3 "$GITHUB_WORKSPACE/actions/docs-link-check/verify_doc_links.py" \
+            --docs docs --exceptions ops/doc-link-exceptions.json
+          echo "broken link refused; recorded link accepted"

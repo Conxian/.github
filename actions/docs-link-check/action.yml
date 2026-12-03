@@ -1,0 +1,49 @@
+name: Docs link check
+description: >-
+  Verifies that relative links in a repository's documentation resolve to files that exist.
+
+  Resolves links against the working tree, so it makes no network calls: it is deterministic
+  and costs seconds. External URL liveness is a different problem with a different failure
+  mode (rate limits, transient 5xx) and is deliberately not attempted.
+
+  Three things are not failures: absolute URLs / mailto / pure anchors; links into a declared
+  submodule (read from the caller's `.gitmodules`, because a plain checkout has no submodule
+  content); and links listed in the exceptions file.
+
+  The exceptions file is a debt ledger, not a silencer — an unlisted broken link fails, and an
+  entry whose link starts resolving is reported STALE so the file cannot rot.
+
+  Pin this action by commit SHA.
+
+inputs:
+  docs-dir:
+    description: 'Directory to scan, relative to the repository root.'
+    required: false
+    default: 'docs'
+  exceptions-path:
+    description: 'Ledger of recorded breakages, relative to the repository root.'
+    required: false
+    default: 'ops/doc-link-exceptions.json'
+  report:
+    description: 'List every broken link and always succeed, for triage.'
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        IN_DOCS_DIR: ${{ inputs.docs-dir }}
+        IN_EXCEPTIONS: ${{ inputs.exceptions-path }}
+        IN_REPORT: ${{ inputs.report }}
+      run: |
+        set -euo pipefail
+
+        args=(--docs "${IN_DOCS_DIR}" --exceptions "${IN_EXCEPTIONS}")
+        if [ "${IN_REPORT}" = "true" ]; then args+=(--report); fi
+
+        # The script anchors itself to the working directory, which is the caller's
+        # repository -- not the directory this action is checked out into.
+        python3 "${GITHUB_ACTION_PATH}/verify_doc_links.py" "${args[@]}"
