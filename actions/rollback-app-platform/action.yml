@@ -1,0 +1,100 @@
+name: Roll back an App Platform app
+description: >-
+  Rolls a DigitalOcean App Platform app back to a previous deployment, waits for it to become
+  active, verifies the live identity, and reports the commit the platform actually built.
+  Satisfies the rollback path SOP-05 requires.
+
+  The platform pins the app to a rollback by default, which silently blocks every later
+  deployment -- manual and auto-deploy -- until the rollback is committed or reverted. This
+  action therefore skips the pin unless `pin: true` is passed explicitly.
+
+  It validates the rollback first and refuses when the platform says it is unsuitable.
+
+  Pin this action by commit SHA.
+
+inputs:
+  app-id:
+    description: 'DigitalOcean App Platform app id.'
+    required: true
+  api-token:
+    description: 'DigitalOcean API token. Pass a secret expression; it is never echoed.'
+    required: true
+  deployment-id:
+    description: 'Target deployment. Defaults to the deployment the active one replaced.'
+    required: false
+    default: ''
+  component:
+    description: 'Component whose built commit to report. Defaults to the first with a commit.'
+    required: false
+    default: ''
+  health-url:
+    description: 'Endpoint asserted after the rollback. Skipped when empty.'
+    required: false
+    default: ''
+  expect-service:
+    description: 'Value the health payload must report for `service`. Skipped when empty.'
+    required: false
+    default: ''
+  pin:
+    description: 'Pin the app to the rollback. Blocks future deployments until committed or reverted.'
+    required: false
+    default: 'false'
+  attempts:
+    description: 'Phase polls before giving up.'
+    required: false
+    default: '60'
+  delay:
+    description: 'Seconds between phase polls.'
+    required: false
+    default: '10'
+
+outputs:
+  deployment-id:
+    description: 'The rollback deployment the platform created.'
+    value: ${{ steps.rollback.outputs.deployment-id }}
+  commit-sha:
+    description: 'The commit the platform built for the rollback deployment.'
+    value: ${{ steps.rollback.outputs.commit-sha }}
+  target-deployment-id:
+    description: 'The deployment that was rolled back to.'
+    value: ${{ steps.rollback.outputs.target-deployment-id }}
+
+runs:
+  using: composite
+  steps:
+    - id: rollback
+      shell: bash
+      env:
+        IN_APP_ID: ${{ inputs.app-id }}
+        IN_TOKEN: ${{ inputs.api-token }}
+        IN_DEPLOYMENT_ID: ${{ inputs.deployment-id }}
+        IN_COMPONENT: ${{ inputs.component }}
+        IN_HEALTH_URL: ${{ inputs.health-url }}
+        IN_EXPECT_SERVICE: ${{ inputs.expect-service }}
+        IN_PIN: ${{ inputs.pin }}
+        IN_ATTEMPTS: ${{ inputs.attempts }}
+        IN_DELAY: ${{ inputs.delay }}
+      run: |
+        set -euo pipefail
+
+        args=(--app-id "${IN_APP_ID}" --attempts "${IN_ATTEMPTS}" --delay "${IN_DELAY}")
+        # if/fi, not `[ ... ] &&`: under `set -e` a false test would abort the step.
+        if [ -n "${IN_DEPLOYMENT_ID}" ]; then args+=(--deployment-id "${IN_DEPLOYMENT_ID}"); fi
+        if [ -n "${IN_COMPONENT}" ]; then args+=(--component "${IN_COMPONENT}"); fi
+        if [ -n "${IN_HEALTH_URL}" ]; then args+=(--health-url "${IN_HEALTH_URL}"); fi
+        if [ -n "${IN_EXPECT_SERVICE}" ]; then args+=(--expect-service "${IN_EXPECT_SERVICE}"); fi
+        if [ "${IN_PIN}" = "true" ]; then args+=(--pin); fi
+
+        # The token reaches the script through the environment so it is never an argv value
+        # that could surface in a process listing or an echoed command line.
+        output=$(DO_API_TOKEN="${IN_TOKEN}" python3 "${GITHUB_ACTION_PATH}/rollback_app_platform.py" "${args[@]}")
+
+        printf '%s\n' "${output}"
+        for key in deployment-id commit-sha target-deployment-id; do
+          value=$(printf '%s\n' "${output}" | sed -n "s/^${key}=//p" | tail -1)
+          if [ -z "${value}" ]; then
+            echo "error: the rollback script did not report ${key}" >&2
+            exit 2
+          fi
+          echo "${key}=${value}" >> "${GITHUB_OUTPUT}"
+        done

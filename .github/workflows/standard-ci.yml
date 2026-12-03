@@ -151,3 +151,32 @@ jobs:
             echo "::error::emitter accepted a failed check"; exit 1
           fi
           test ! -d /tmp/out && echo "nothing written, as required"
+
+  rollback-action:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Unit tests for the rollback helper
+        run: python3 -m unittest discover -s actions/rollback-app-platform -p 'test_*.py' -v
+      - name: Validate the composite action definition
+        run: |
+          python3 - <<'PY'
+          import yaml
+          doc = yaml.safe_load(open('actions/rollback-app-platform/action.yml'))
+          assert doc['runs']['using'] == 'composite'
+          missing = {'app-id', 'api-token'} - set(doc['inputs'])
+          assert not missing, f'missing inputs: {sorted(missing)}'
+          assert doc['inputs']['pin']['default'] == 'false', 'pin must default to false'
+          print('rollback action definition is valid')
+          PY
+      - name: Refuse without a credential
+        run: |
+          set -euo pipefail
+          if DO_API_TOKEN= python3 actions/rollback-app-platform/rollback_app_platform.py --app-id x; then
+            echo "::error::rollback proceeded without a credential"; exit 1
+          fi
+          echo "refused without a credential, as required"
