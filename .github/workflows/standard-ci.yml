@@ -176,7 +176,7 @@ jobs:
       - name: Refuse without a credential
         run: |
           set -euo pipefail
-          if DO_API_TOKEN= python3 actions/rollback-app-platform/rollback_app_platform.py --app-id x; then
+          if DO_API_TOKEN='' python3 actions/rollback-app-platform/rollback_app_platform.py --app-id x; then
             echo "::error::rollback proceeded without a credential"; exit 1
           fi
           echo "refused without a credential, as required"
