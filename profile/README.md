@@ -84,9 +84,9 @@ signature yourself. Nothing is "trust us".
 
 ## Contact
 
-- General: [info@conxian-labs.com](mailto:info@conxian-labs.com)
+- General: [admin@conxian-labs.com](mailto:admin@conxian-labs.com)
 - Support: [support@conxian-labs.com](mailto:support@conxian-labs.com)
 - Security: [security@conxian-labs.com](mailto:security@conxian-labs.com)
-- Partnerships and business: [partners@conxian-labs.com](mailto:partners@conxian-labs.com)
+- Partnerships and business: [admin+partnerships@conxian-labs.com](mailto:admin+partnerships@conxian-labs.com)
 
 Official Labs site: [conxian-labs.com](https://conxian-labs.com)
