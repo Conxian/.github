@@ -1,0 +1,385 @@
+{
+  "@context": {
+    "@vocab": "https://conxian.org/ontology#",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#"
+  },
+  "@id": "https://conxian.org/ontology",
+  "@type": "owl:Ontology",
+  "version": "1.0.0",
+  "comment": "Canonical machine-readable model of the Conxian estate: the classes, closed vocabularies and relationships an agent or a new team member needs in order to answer questions about the organisation without guessing.",
+  "authority": {
+    "canon": "lib-conxian-core/src (Rust). conxian_market/src/core_types.ts declares itself a mirror of it.",
+    "rule": "Enum values here are BOUND to code. If code and this file disagree, CI fails. This file is not a second schema; it is a checked projection of the real one.",
+    "seeAlso": "docs/architecture/ONTOLOGY_RESEARCH_AND_DESIGN_2026_12_03.md"
+  },
+  "classes": {
+    "Repository": {
+      "@type": "owl:Class",
+      "comment": "A source repository owned by the organisation. Shape mirrors .github-private/docs/ECOSYSTEM_REGISTRY.json.",
+      "identity": "name",
+      "required": [
+        "name",
+        "visibility",
+        "status",
+        "archived",
+        "classification"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "visibility": {
+          "enum": [
+            "public",
+            "private"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "beta",
+            "archived",
+            "deprecated"
+          ]
+        },
+        "classification": {
+          "enum": [
+            "governance",
+            "infrastructure",
+            "sdk",
+            "platform",
+            "product",
+            "security"
+          ]
+        },
+        "language": {
+          "type": "string"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "url": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string",
+          "ref": "Actor"
+        }
+      }
+    },
+    "Capability": {
+      "@type": "owl:Class",
+      "comment": "A thing the SDK or a service can do, with independent evidence axes.",
+      "identity": "id",
+      "required": [
+        "id",
+        "name",
+        "family",
+        "api",
+        "implementation",
+        "integration",
+        "independentReview",
+        "productionSupport"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "family": {
+          "type": "string"
+        },
+        "api": {
+          "enum": [
+            "yes",
+            "partial",
+            "no",
+            "not-evidenced"
+          ]
+        },
+        "implementation": {
+          "enum": [
+            "yes",
+            "partial",
+            "no",
+            "not-evidenced"
+          ]
+        },
+        "integration": {
+          "enum": [
+            "yes",
+            "partial",
+            "no",
+            "not-evidenced"
+          ]
+        },
+        "independentReview": {
+          "enum": [
+            "yes",
+            "partial",
+            "no",
+            "not-evidenced"
+          ]
+        },
+        "productionSupport": {
+          "enum": [
+            "unsupported",
+            "conditional",
+            "production-supported"
+          ]
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": "string"
+        },
+        "blockers": {
+          "type": "array",
+          "items": "string"
+        }
+      }
+    },
+    "Gate": {
+      "@type": "owl:Class",
+      "comment": "A condition that must be satisfied before a state change is legitimate.",
+      "identity": "id",
+      "required": [
+        "id",
+        "criteria"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "criteria": {
+          "type": "array",
+          "items": "string"
+        },
+        "enforced": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Control": {
+      "@type": "owl:Class",
+      "comment": "A mechanism that is actually enforced by the platform on a branch.",
+      "identity": "kind+target",
+      "required": [
+        "kind",
+        "target",
+        "enforced"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "required_status_checks",
+            "required_approvals",
+            "code_owner_review",
+            "deletion",
+            "non_fast_forward",
+            "pull_request"
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "enforced": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Credential": {
+      "@type": "owl:Class",
+      "comment": "A secret or key, and where its sealed form lives.",
+      "identity": "name",
+      "required": [
+        "name",
+        "kind",
+        "sealedAt"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "ssh",
+            "api_key",
+            "token",
+            "private_key",
+            "passphrase"
+          ]
+        },
+        "sealedAt": {
+          "type": "string"
+        },
+        "sensitivity": {
+          "enum": [
+            "public",
+            "encrypted",
+            "restricted"
+          ]
+        }
+      }
+    },
+    "Actor": {
+      "@type": "owl:Class",
+      "comment": "A human or agent identity that owns or acts.",
+      "identity": "login",
+      "required": [
+        "login",
+        "kind"
+      ],
+      "properties": {
+        "login": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "human",
+            "agent",
+            "team",
+            "app"
+          ]
+        }
+      }
+    },
+    "Measure": {
+      "@type": "owl:Class",
+      "comment": "A published count. MUST be derived, never typed.",
+      "identity": "name",
+      "required": [
+        "name",
+        "value",
+        "derivedFrom"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "integer"
+        },
+        "derivedFrom": {
+          "type": "string"
+        },
+        "verifiedAt": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "enums": {
+    "SettlementRail": {
+      "@type": "rdfs:Datatype",
+      "comment": "The destination chain a settlement settles on. Not a bridge.",
+      "values": [
+        "Statechain",
+        "Sbtc",
+        "Rgb",
+        "Babylon",
+        "Fedimint",
+        "Lightning",
+        "StacksDex",
+        "EvmErc8183"
+      ],
+      "binding": {
+        "repo": "lib-conxian-core",
+        "path": "src/fee.rs",
+        "symbol": "SettlementRail",
+        "language": "rust"
+      }
+    },
+    "VolumeDecayTier": {
+      "@type": "rdfs:Datatype",
+      "comment": "30-day volume decay tier that selects the percentage fee (ADR-004).",
+      "values": [
+        "Tier1",
+        "Tier2",
+        "Tier3",
+        "Tier4"
+      ],
+      "binding": {
+        "repo": "lib-conxian-core",
+        "path": "src/fee.rs",
+        "symbol": "VolumeDecayTier",
+        "language": "rust"
+      }
+    },
+    "TrustTier": {
+      "@type": "rdfs:Datatype",
+      "comment": "Attestation trust level for a settlement operation. Not a rail security tier.",
+      "values": [
+        "Strict",
+        "Managed",
+        "Expedient",
+        "ObserverOnly"
+      ],
+      "binding": {
+        "repo": "lib-conxian-core",
+        "path": "src/control_model/trust.rs",
+        "symbol": "TrustTier",
+        "language": "rust"
+      }
+    },
+    "RailTrustTier": {
+      "@type": "rdfs:Datatype",
+      "comment": "Security tier of a settlement rail. Maps 1:1 onto TrustTier via control_model_adapter.",
+      "values": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "binding": {
+        "repo": "conxius-enclave-sdk",
+        "path": "src/protocol/bridges/mod.rs",
+        "symbol": "RailTrustTier",
+        "language": "rust"
+      }
+    }
+  },
+  "relationships": [
+    {
+      "subject": "Actor",
+      "predicate": "owns",
+      "object": "Repository",
+      "cardinality": "1..n"
+    },
+    {
+      "subject": "Repository",
+      "predicate": "owns",
+      "object": "Capability",
+      "cardinality": "1..n"
+    },
+    {
+      "subject": "Capability",
+      "predicate": "has",
+      "object": "Gate",
+      "cardinality": "0..n"
+    },
+    {
+      "subject": "Control",
+      "predicate": "enforcedOn",
+      "object": "Repository",
+      "cardinality": "0..n"
+    },
+    {
+      "subject": "Credential",
+      "predicate": "sealedIn",
+      "object": "Repository",
+      "cardinality": "1..1"
+    },
+    {
+      "subject": "Measure",
+      "predicate": "derivedFrom",
+      "object": "Repository",
+      "cardinality": "1..1"
+    }
+  ]
+}

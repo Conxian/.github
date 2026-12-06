@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://conxian.org/schema/Actor.schema.json",
+  "title": "Actor",
+  "description": "A human or agent identity that owns or acts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "login",
+    "kind"
+  ],
+  "properties": {
+    "login": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "human",
+        "agent",
+        "team",
+        "app"
+      ]
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://conxian.org/schema/Control.schema.json",
+  "title": "Control",
+  "description": "A mechanism that is actually enforced by the platform on a branch.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "target",
+    "enforced"
+  ],
+  "properties": {
+    "kind": {
+      "enum": [
+        "required_status_checks",
+        "required_approvals",
+        "code_owner_review",
+        "deletion",
+        "non_fast_forward",
+        "pull_request"
+      ]
+    },
+    "target": {
+      "type": "string"
+    },
+    "enforced": {
+      "type": "boolean"
+    }
+  }
+}
