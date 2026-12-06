@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://conxian.org/schema/Gate.schema.json",
+  "title": "Gate",
+  "description": "A condition that must be satisfied before a state change is legitimate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "criteria"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "criteria": {
+      "type": "array"
+    },
+    "enforced": {
+      "type": "boolean"
+    }
+  }
+}

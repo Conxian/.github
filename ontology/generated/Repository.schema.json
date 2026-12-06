@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://conxian.org/schema/Repository.schema.json",
+  "title": "Repository",
+  "description": "A source repository owned by the organisation. Shape mirrors .github-private/docs/ECOSYSTEM_REGISTRY.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "visibility",
+    "status",
+    "archived",
+    "classification"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "visibility": {
+      "enum": [
+        "public",
+        "private"
+      ]
+    },
+    "status": {
+      "enum": [
+        "active",
+        "beta",
+        "archived",
+        "deprecated"
+      ]
+    },
+    "classification": {
+      "enum": [
+        "governance",
+        "infrastructure",
+        "sdk",
+        "platform",
+        "product",
+        "security"
+      ]
+    },
+    "language": {
+      "type": "string"
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "url": {
+      "type": "string"
+    },
+    "owner": {
+      "type": "string"
+    }
+  }
+}

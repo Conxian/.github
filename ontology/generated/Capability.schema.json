@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://conxian.org/schema/Capability.schema.json",
+  "title": "Capability",
+  "description": "A thing the SDK or a service can do, with independent evidence axes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "family",
+    "api",
+    "implementation",
+    "integration",
+    "independentReview",
+    "productionSupport"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "family": {
+      "type": "string"
+    },
+    "api": {
+      "enum": [
+        "yes",
+        "partial",
+        "no",
+        "not-evidenced"
+      ]
+    },
+    "implementation": {
+      "enum": [
+        "yes",
+        "partial",
+        "no",
+        "not-evidenced"
+      ]
+    },
+    "integration": {
+      "enum": [
+        "yes",
+        "partial",
+        "no",
+        "not-evidenced"
+      ]
+    },
+    "independentReview": {
+      "enum": [
+        "yes",
+        "partial",
+        "no",
+        "not-evidenced"
+      ]
+    },
+    "productionSupport": {
+      "enum": [
+        "unsupported",
+        "conditional",
+        "production-supported"
+      ]
+    },
+    "evidenceRefs": {
+      "type": "array"
+    },
+    "blockers": {
+      "type": "array"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://conxian.org/schema/Measure.schema.json",
+  "title": "Measure",
+  "description": "A published count. MUST be derived, never typed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "value",
+    "derivedFrom"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "value": {
+      "type": "integer"
+    },
+    "derivedFrom": {
+      "type": "string"
+    },
+    "verifiedAt": {
+      "type": "string"
+    }
+  }
+}
