@@ -1,0 +1,259 @@
+name: Release Standard
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Exact release tag (for example v1.2.3)
+        required: true
+        type: string
+      version:
+        description: Release version (tag without v is accepted)
+        required: true
+        type: string
+      build_command:
+        description: Shell command that produces the release artifacts
+        required: false
+        type: string
+        default: ''
+      artifact_paths:
+        description: Newline-separated globs for build artifacts
+        required: false
+        type: string
+        default: ''
+      manifest_files:
+        description: Space-separated version manifests that must match the tag
+        required: false
+        type: string
+        default: 'package.json pyproject.toml Cargo.toml README.md CHANGELOG.md'
+      environment:
+        description: GitHub environment for the release job
+        required: false
+        type: string
+        default: 'release'
+      setup_node:
+        description: Install Node before the build
+        required: false
+        type: boolean
+        default: false
+      node_version:
+        description: Node version for setup-node
+        required: false
+        type: string
+        default: '20'
+      setup_rust:
+        description: Install Rust before the build
+        required: false
+        type: boolean
+        default: false
+      rust_toolchain:
+        description: Rust toolchain for dtolnay/rust-toolchain
+        required: false
+        type: string
+        default: 'stable'
+      require_annotated_tag:
+        description: Fail unless the release tag is annotated
+        required: false
+        type: boolean
+        default: true
+      require_changelog:
+        description: Fail unless CHANGELOG.md has a section for the version
+        required: false
+        type: boolean
+        default: true
+      dry_run:
+        description: Build, SBOM, attest, and sign without creating a release
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-standard-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, attest, and publish ${{ inputs.tag }}
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Verify annotated tag
+        if: inputs.require_annotated_tag
+        run: |
+          set -euo pipefail
+          test "$(git cat-file -t '${{ inputs.tag }}')" = "tag" || {
+            echo "::error::Release tags must be annotated (git tag -a)."
+            exit 1
+          }
+
+      - name: Check out release tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Conxian/.github
+          path: .release-tooling
+          fetch-depth: 1
+
+      - name: Verify version manifests
+        if: inputs.manifest_files != ''
+        run: |
+          python3 .release-tooling/scripts/release/verify_version_manifests.py \
+            --version '${{ inputs.version }}' \
+            --manifests '${{ inputs.manifest_files }}'
+
+      - name: Verify changelog section
+        if: inputs.require_changelog
+        run: |
+          set -euo pipefail
+          VERSION="${{ inputs.version }}"
+          VERSION="${VERSION#v}"
+          grep -q "## \[${VERSION}\]" CHANGELOG.md || {
+            echo "::error::CHANGELOG.md has no section for ${VERSION}."
+            exit 1
+          }
+
+      - name: Set up Node
+        if: inputs.setup_node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Set up Rust
+        if: inputs.setup_rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: ${{ inputs.rust_toolchain }}
+
+      - name: Build release artifacts
+        if: inputs.build_command != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          ${{ inputs.build_command }}
+
+      - name: Create source archive
+        if: inputs.artifact_paths == ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive --format=tar.gz \
+            --prefix="${{ github.event.repository.name }}-${{ inputs.tag }}/" \
+            -o "dist/${{ github.event.repository.name }}-${{ inputs.tag }}.tar.gz" \
+            '${{ inputs.tag }}'
+
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: cyclonedx-json
+          output-file: sbom-${{ inputs.tag }}.cdx.json
+          upload-artifact: false
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ inputs.artifact_paths }}
+            sbom-${{ inputs.tag }}.cdx.json
+            dist/**
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          cosign sign-blob --yes \
+            --bundle "sbom-${{ inputs.tag }}.cdx.json.sigstore.json" \
+            "sbom-${{ inputs.tag }}.cdx.json"
+
+      - name: Assemble release payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          VERSION="${{ inputs.version }}"
+          VERSION="${VERSION#v}"
+          awk -v ver="## [${VERSION}]" '
+            $0 ~ ver { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md || true
+          cp release-notes.md dist/
+          cp "sbom-${{ inputs.tag }}.cdx.json" dist/
+          cp "sbom-${{ inputs.tag }}.cdx.json.sigstore.json" dist/
+          python3 .release-tooling/scripts/release/generate_release_manifest.py \
+            --tag '${{ inputs.tag }}' \
+            --version '${{ inputs.version }}' \
+            --dist dist \
+            --output release-manifest.json \
+            --repository '${{ github.repository }}' \
+            --commit '${{ github.sha }}' \
+            --run-id '${{ github.run_id }}'
+
+      - name: Retain dry-run artifacts
+        if: inputs.dry_run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-dry-run-${{ inputs.tag }}
+          path: |
+            dist/**
+            release-manifest.json
+            release-manifest.json.sha256
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        if: inputs.dry_run == false
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view '${{ inputs.tag }}' >/dev/null 2>&1; then
+            gh release upload '${{ inputs.tag }}' \
+              dist/* release-manifest.json release-manifest.json.sha256 --clobber
+          else
+            NOTES=(--generate-notes)
+            if [ -s release-notes.md ]; then
+              NOTES=(--notes-file release-notes.md)
+            fi
+            gh release create '${{ inputs.tag }}' \
+              dist/* release-manifest.json release-manifest.json.sha256 \
+              --title '${{ inputs.tag }}' "${NOTES[@]}"
+          fi
+
+      - name: Verify published release
+        if: inputs.dry_run == false
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view '${{ inputs.tag }}' --json assets --jq '.assets[].name'
+          gh attestation verify "dist/sbom-${{ inputs.tag }}.cdx.json" \
+            --repo '${{ github.repository }}'
+          cosign verify-blob \
+            --bundle "dist/sbom-${{ inputs.tag }}.cdx.json.sigstore.json" \
+            --certificate-identity-regexp '^https://github.com/Conxian/.github/.github/workflows/release-standard.yml@' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "dist/sbom-${{ inputs.tag }}.cdx.json"
