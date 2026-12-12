@@ -52,8 +52,13 @@ def read_readme(path: Path) -> str | None:
 def read_changelog(path: Path) -> str | None:
     for line in path.read_text(encoding="utf-8").splitlines():
         match = re.match(r"^##\s*\[([^\]]+)\]", line.strip())
-        if match and re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?", match.group(1).strip()):
-            return match.group(1).strip()
+        if not match:
+            continue
+        value = match.group(1).strip()
+        if value[:1].lower() == "v":
+            value = value[1:]
+        if re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?", value):
+            return value
     return None
 
 
