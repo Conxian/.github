@@ -150,6 +150,19 @@ jobs:
           set -euo pipefail
           ${{ inputs.build_command }}
 
+      - name: Stage build artifacts
+        if: inputs.artifact_paths != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for path in ${{ inputs.artifact_paths }}; do
+            case "$path" in
+              dist/*) continue ;;
+            esac
+            cp -r "$path" dist/
+          done
+
       - name: Create source archive
         if: inputs.artifact_paths == ''
         shell: bash
