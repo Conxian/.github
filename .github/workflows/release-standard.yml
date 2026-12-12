@@ -126,7 +126,7 @@ jobs:
           set -euo pipefail
           VERSION="${{ inputs.version }}"
           VERSION="${VERSION#v}"
-          grep -q "## \[${VERSION}\]" CHANGELOG.md || {
+          grep -Eq "## \[v?${VERSION}\]" CHANGELOG.md || {
             echo "::error::CHANGELOG.md has no section for ${VERSION}."
             exit 1
           }
