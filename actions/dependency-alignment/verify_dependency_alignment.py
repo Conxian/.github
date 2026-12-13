@@ -31,6 +31,8 @@ CRYPTO_ALLOWED: dict[str, set[str]] = {
     "conxius-enclave-sdk": {"2.1.0"},
     "lib-conxian-core": {"0.3.3"},
 }
+# Not every Rust repo consumes every signing package.
+OPTIONAL_CRYPTO = {"musig2", "conxius-enclave-sdk", "lib-conxian-core"}
 BITCOIN_PREFIX = "0.32."
 
 GENERIC_REASON = "transitive duplicate; parent crates pin different majors"
@@ -88,6 +90,8 @@ def check(lock: dict, baseline: dict) -> list[str]:
     for name, allowed in CRYPTO_ALLOWED.items():
         found = package_versions(lock).get(name, [])
         if not found:
+            if name in OPTIONAL_CRYPTO:
+                continue
             errors.append(f"{name}: not found in Cargo.lock")
             continue
         unexpected = [version for version in found if version not in allowed]
@@ -150,6 +154,16 @@ def self_test() -> int:
         ]
     }
     assert not check(good, baseline), check(good, baseline)
+
+    nexus_like = {
+        "package": [
+            {"name": "secp256k1", "version": "0.29.100"},
+            {"name": "secp256k1", "version": "0.30.0"},
+            {"name": "secp256k1", "version": "0.33.1"},
+            {"name": "bitcoin", "version": "0.32.102"},
+        ]
+    }
+    assert not check(nexus_like, baseline), check(nexus_like, baseline)
 
     new_duplicate = {"package": good["package"] + [{"name": "foo", "version": "1.0.0"}, {"name": "foo", "version": "2.0.0"}]}
     assert check(new_duplicate, baseline), "expected a new duplicate to fail"
