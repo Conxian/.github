@@ -87,13 +87,15 @@ def check(lock: dict, baseline: dict) -> list[str]:
         if default and default not in versions:
             errors.append(f"{name}: recorded default {default} is missing from Cargo.lock")
 
-    for name, allowed in CRYPTO_ALLOWED.items():
+    extra_crypto = baseline.get("crypto_allow", {})
+    for name, global_allowed in CRYPTO_ALLOWED.items():
         found = package_versions(lock).get(name, [])
         if not found:
             if name in OPTIONAL_CRYPTO:
                 continue
             errors.append(f"{name}: not found in Cargo.lock")
             continue
+        allowed = set(global_allowed) | set(extra_crypto.get(name, []))
         unexpected = [version for version in found if version not in allowed]
         if unexpected:
             errors.append(
@@ -171,8 +173,29 @@ def self_test() -> int:
     new_syn = {"package": [{"name": "syn", "version": "1.0.109"}, {"name": "syn", "version": "3.0.0"}]}
     assert check(new_syn, baseline), "expected a new version to fail"
 
-    bad_crypto = {"package": [{"name": "secp256k1", "version": "0.34.0"}]}
+    bad_crypto = {
+        "package": [
+            {"name": "secp256k1", "version": "0.34.0"},
+            {"name": "bitcoin", "version": "0.32.102"},
+        ]
+    }
     assert check(bad_crypto, baseline), "expected crypto drift to fail"
+
+    allowed_crypto = dict(baseline)
+    allowed_crypto["crypto_allow"] = {"secp256k1": ["0.34.0"]}
+    assert not check(bad_crypto, allowed_crypto), "expected a recorded exception to pass"
+
+    compat_sdk = {
+        "package": [
+            {"name": "secp256k1", "version": "0.33.1"},
+            {"name": "bitcoin", "version": "0.32.102"},
+            {"name": "conxius-enclave-sdk", "version": "2.0.17"},
+        ]
+    }
+    assert check(compat_sdk, baseline), "expected the old SDK to fail globally"
+    sdk_exception = dict(baseline)
+    sdk_exception["crypto_allow"] = {"conxius-enclave-sdk": ["2.0.17"]}
+    assert not check(compat_sdk, sdk_exception), "expected the recorded SDK exception to pass"
 
     bad_bitcoin = {"package": [{"name": "bitcoin", "version": "0.33.0-beta"}]}
     assert check(bad_bitcoin, baseline), "expected beta bitcoin to fail"

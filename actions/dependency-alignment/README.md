@@ -57,6 +57,21 @@ Existing gates stay separate and complementary:
 
 4. Pin the action or workflow to a full commit SHA. Do not use `@main`.
 
+## Per-repo crypto exceptions
+
+A baseline may record a documented compatibility contract:
+
+```json
+{
+  "crypto_allow": {
+    "conxius-enclave-sdk": ["2.0.17"]
+  }
+}
+```
+
+The exception applies only to that repository. Record why and when it will be
+removed in the baseline entry. Do not add the version to the global action.
+
 ## When the check fails
 
 - A new duplicate: add it to the baseline with an owner and a removal
