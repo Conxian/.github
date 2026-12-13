@@ -23,7 +23,7 @@ FRAMEWORK_FILES = [
 ]
 
 SERVICE_NAMES = ["org-defaults", "org-docs"]
-RUNBOOK_MARKERS = [".github/workflows/deploy-docs.yml", "docs/ISSUE_WORKFLOW.md", "docs/"]
+RUNBOOK_MARKERS = [".github/workflows/deploy-docs.yml", "docs/issue-only-itil5-workflow.md", "docs/release-discipline.md"]
 WORKFLOW = ".github/workflows/itil5-guard.yml"
 
 SECRET_PATTERNS = [
