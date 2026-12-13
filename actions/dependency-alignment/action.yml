@@ -1,0 +1,22 @@
+name: Dependency Alignment
+description: Fail on new duplicate package versions or unapproved crypto versions.
+
+inputs:
+  baseline:
+    description: Path to the repository baseline JSON, relative to the workspace.
+    required: false
+    default: scripts/dependency_alignment_baseline.json
+  lockfile:
+    description: Path to Cargo.lock, relative to the workspace.
+    required: false
+    default: Cargo.lock
+
+runs:
+  using: composite
+  steps:
+    - name: Check dependency alignment
+      shell: bash
+      run: |
+        python3 "${{ github.action_path }}/verify_dependency_alignment.py" \
+          --baseline "${{ inputs.baseline }}" \
+          --lockfile "${{ inputs.lockfile }}"
