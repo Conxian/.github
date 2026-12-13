@@ -234,12 +234,19 @@ jobs:
           mkdir -p dist
           VERSION="${{ inputs.version }}"
           VERSION="${VERSION#v}"
-          awk -v ver="## [${VERSION}]" '
-            $0 ~ ver { found=1; next }
+          # `[0.3.3]` is a regex character class, so the old `$0 ~ ver` test
+          # never matched a real heading. Match the literal prefix and accept
+          # both `## [0.3.3]` and `## [v0.3.3]` forms.
+          awk -v plain="## [${VERSION}]" -v prefixed="## [v${VERSION}]" '
+            index($0, plain) == 1 || index($0, prefixed) == 1 { found=1; next }
             found && /^## \[/ { exit }
             found { print }
           ' CHANGELOG.md > release-notes.md || true
-          cp release-notes.md dist/
+          if [ -s release-notes.md ]; then
+            cp release-notes.md dist/
+          else
+            rm -f release-notes.md
+          fi
           cp "sbom-${{ inputs.tag }}.cdx.json" dist/
           cp "sbom-${{ inputs.tag }}.cdx.json.sigstore.json" dist/
           python3 .release-tooling/scripts/release/generate_release_manifest.py \
@@ -272,6 +279,9 @@ jobs:
           if gh release view '${{ inputs.tag }}' >/dev/null 2>&1; then
             gh release upload '${{ inputs.tag }}' \
               dist/* release-manifest.json release-manifest.json.sha256 --clobber
+            if [ -s release-notes.md ]; then
+              gh release edit '${{ inputs.tag }}' --notes-file release-notes.md
+            fi
           else
             NOTES=(--generate-notes)
             if [ -s release-notes.md ]; then
