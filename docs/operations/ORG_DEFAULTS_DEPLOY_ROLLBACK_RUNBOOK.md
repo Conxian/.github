@@ -46,8 +46,8 @@ record if the cause is not understood.
 
 - Deploy workflow: `.github/workflows/deploy-docs.yml`
 - Related records and commands:
-- `docs/ISSUE_WORKFLOW.md`
-- `docs/`
+- `docs/issue-only-itil5-workflow.md`
+- `docs/release-discipline.md`
 
 ## 6. Post-deploy
 
