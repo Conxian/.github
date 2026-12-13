@@ -1,0 +1,37 @@
+name: Dependency Alignment
+
+on:
+  pull_request:
+    paths:
+      - '**/Cargo.lock'
+      - 'scripts/dependency_alignment_baseline.json'
+  workflow_call:
+    inputs:
+      baseline:
+        description: Path to the repository baseline JSON.
+        required: false
+        type: string
+        default: scripts/dependency_alignment_baseline.json
+      lockfile:
+        description: Path to Cargo.lock.
+        required: false
+        type: string
+        default: Cargo.lock
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-alignment:
+    name: Dependency Alignment
+    runs-on: ubuntu-latest
+    if: github.repository != 'Conxian/.github'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check dependency alignment
+        uses: Conxian/.github/actions/dependency-alignment@SHA_PLACEHOLDER
+        with:
+          baseline: ${{ inputs.baseline }}
+          lockfile: ${{ inputs.lockfile }}
