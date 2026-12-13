@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check dependency alignment
-        uses: Conxian/.github/actions/dependency-alignment@01fdd0b1a5607b7130fb57871101d69d5da5369e
+        uses: Conxian/.github/actions/dependency-alignment@1f4e7d4700dc9199c3f77a107d8cb45bf61350fd
         with:
           baseline: ${{ inputs.baseline }}
           lockfile: ${{ inputs.lockfile }}
