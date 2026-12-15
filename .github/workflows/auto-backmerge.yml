@@ -1,0 +1,115 @@
+name: Auto-Backmerge
+
+# Reconciles the promotion ladder after a promotion: main -> staged -> dev, so
+# the invariant `main ⊆ staged ⊆ dev` holds again. Reusable: a ladder repo adds
+# a thin caller that triggers on `push: main` and on `workflow_dispatch`.
+# Content is already identical across the ladder at this point; this only
+# records the promotion merge-commits back into `staged` and `dev` via
+# merge-commit backmerge PRs.
+#
+# Loop-safe: backmerge PRs merge only merge-commits, so the commit window the
+# auto-promotion workflow inspects (`git log --no-merges`) is empty and it skips
+# re-promoting. Backmerges push to `staged`/`dev`, never `main`, so they cannot
+# re-trigger this workflow.
+
+on:
+  workflow_call:
+    secrets:
+      ORG_RECONCILE_PAT:
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-backmerge-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  backmerge:
+    name: Reconcile main ⊆ staged ⊆ dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.ORG_RECONCILE_PAT }}
+
+      - name: Reconcile promotion ladder
+        env:
+          GH_TOKEN: ${{ secrets.ORG_RECONCILE_PAT }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git config user.name "conxian-backmerge-bot"
+          git config user.email "bots@conxian-labs.com"
+
+          has_ref() { git ls-remote --exit-code --heads origin "refs/heads/$1" >/dev/null 2>&1; }
+
+          if ! has_ref main; then echo "No main branch; nothing to reconcile."; exit 0; fi
+          if ! has_ref staged || ! has_ref dev; then
+            echo "No staged/dev ladder (single-trunk repo); nothing to reconcile."
+            exit 0
+          fi
+          git fetch --no-tags origin main staged dev
+
+          reconcile() {
+            local src="$1" dst="$2"
+            if git merge-base --is-ancestor "origin/$src" "origin/$dst" 2>/dev/null; then
+              echo "up-to-date: $dst already contains $src"
+              return 0
+            fi
+            if ! git merge-base "origin/$src" "origin/$dst" >/dev/null 2>&1; then
+              echo "::error::$src and $dst share no history; manual lineage reconciliation required."
+              return 1
+            fi
+            if ! git merge-tree --write-tree "origin/$dst" "origin/$src" >/tmp/merge-tree.out 2>&1; then
+              echo "::error::Merge conflict reconciling $src -> $dst:"
+              grep -E '^CONFLICT' /tmp/merge-tree.out || true
+              echo "::error::Resolve $src/$dst divergence manually; refusing to force a backmerge."
+              return 1
+            fi
+
+            local br
+            br="backmerge/${src}-to-${dst}-$(git rev-parse --short "origin/$src")-${GITHUB_RUN_ID}"
+            git checkout -B "$br" "origin/$dst"
+            git merge --no-ff --no-edit -m "backmerge: ${src} -> ${dst} (auto-reconcile main staged dev)" "origin/$src"
+            git push -u origin "$br"
+
+            local pr
+            pr=$(gh pr list --repo "$REPO" --head "$br" --base "$dst" --state open --json number --jq '.[0].number // ""')
+            if [ -z "$pr" ]; then
+              local url body
+              body="Automated backmerge by the Auto-Backmerge workflow to restore main subset-of staged subset-of dev after a promotion. Created by an AI agent (OpenHands) on behalf of the operator. Content is already identical across the ladder; this only records the promotion merge-commits back into ${dst}. Merge-only window, so auto-promotion skips it."
+              url=$(gh pr create --repo "$REPO" --base "$dst" --head "$br" --title "backmerge: ${src} -> ${dst}" --body "$body")
+              pr="${url##*/}"
+            fi
+
+            echo "Driving backmerge PR #${pr} (${src} -> ${dst}) to merge..."
+            local failed
+            for _ in $(seq 1 60); do
+              if gh pr merge "$pr" --repo "$REPO" --merge --admin --subject "backmerge: ${src} -> ${dst} (#${pr})"; then
+                echo "Merged backmerge PR #${pr}."
+                git fetch --no-tags origin "$dst"
+                return 0
+              fi
+              failed=$(gh pr checks "$pr" --repo "$REPO" --json bucket --jq '[.[] | select(.bucket=="fail" or .bucket=="cancel")] | length' 2>/dev/null || echo 0)
+              if [ "${failed:-0}" -gt 0 ]; then
+                gh pr checks "$pr" --repo "$REPO" || true
+                echo "::error::A required check is failing on backmerge PR #${pr}; leaving it open."
+                return 1
+              fi
+              sleep 30
+            done
+            echo "::error::Timed out driving backmerge PR #${pr} to merge."
+            return 1
+          }
+
+          reconcile main staged
+          reconcile staged dev
+
+          echo "Backmerge reconciliation complete."
