@@ -119,15 +119,21 @@ jobs:
       - name: Verify tag is on the release branch
         if: inputs.require_main_ancestry
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_BRANCH: ${{ inputs.release_branch }}
         run: |
           set -euo pipefail
           # A tag is not authority on its own: only publish commits that were
           # already reviewed on the release branch. Mirrors conxian-gateway's
           # own release.yml, which the shared path previously lacked.
-          BRANCH='${{ inputs.release_branch }}'
-          git fetch --no-tags origin "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
-          if ! git merge-base --is-ancestor HEAD "origin/${BRANCH}"; then
-            echo "::error::Release tag ${{ inputs.tag }} is not reachable from origin/${BRANCH}."
+          if [[ ! "${RELEASE_BRANCH}" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]; then
+            echo "::error::release_branch is not a valid branch name."
+            exit 1
+          fi
+          git fetch --no-tags origin "+refs/heads/${RELEASE_BRANCH}:refs/remotes/origin/${RELEASE_BRANCH}"
+          if ! git merge-base --is-ancestor HEAD "origin/${RELEASE_BRANCH}"; then
+            echo "::error::Release tag ${RELEASE_TAG} is not reachable from origin/${RELEASE_BRANCH}."
             exit 1
           fi
 
