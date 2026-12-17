@@ -208,7 +208,7 @@ def evaluate(
     elif not due:
         verdict = "ok"
         actions.append("nothing to do until the next train")
-    elif snapshot.get("commits_since_release", 0) == 0:
+    elif snapshot.get("commits_since_release", 0) == 0 and last.get("tag"):
         verdict = "idle"
         reasons.append("no commits on main since the last release")
         actions.append("nothing to release")
@@ -315,6 +315,16 @@ def self_test() -> None:
             snapshot(release_pr={"number": 7, "draft": True, "checks": {"state": "success"}}),
             14,
             "waiting",
+        ),
+        (
+            "never released",
+            snapshot(
+                last_release={"tag": None, "published_at": None},
+                commits_since_release=0,
+                manifest_version=None,
+            ),
+            31,
+            "due",
         ),
         (
             "overdue with commits",
