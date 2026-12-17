@@ -383,11 +383,12 @@ jobs:
             --manifest release-manifest.json
           gh attestation verify "release-dist/sbom-${RELEASE_TAG}.cdx.json" \
             --repo '${{ github.repository }}'
-          # Fulcio records the caller's workflow file, not the reusable one, so the
-          # identity is Conxian/<caller>/.github/workflows/release-standard.yml@<ref>.
+          # Fulcio's job_workflow_ref names the reusable workflow file at the pinned
+          # commit, e.g. Conxian/.github/.github/workflows/release-standard.yml@<sha>.
+          cosign version
           cosign verify-blob \
             --bundle "release-dist/sbom-${RELEASE_TAG}.cdx.json.sigstore.json" \
-            --certificate-identity-regexp "^https://github[.]com/${GITHUB_REPOSITORY}/[.]github/workflows/release-standard[.]yml@" \
+            --certificate-identity-regexp "^https://github[.]com/Conxian/[.]github/[.]github/workflows/release-standard[.]yml@" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             "release-dist/sbom-${RELEASE_TAG}.cdx.json"
 
