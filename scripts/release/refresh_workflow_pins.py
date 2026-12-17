@@ -19,7 +19,7 @@ import urllib.request
 
 API = "https://api.github.com"
 PIN = re.compile(r"(Conxian/\.github/\.github/(?:workflows|actions)/[^@\s\"']+)@([0-9a-f]{40})")
-BRANCH = "automation/refresh-workflow-pins"
+BRANCH = "ci/refresh-workflow-pins"
 TITLE = "ci: refresh Conxian/.github workflow pins"
 
 
@@ -73,7 +73,7 @@ def rewrite_pins(text: str, target_sha: str) -> tuple[str, list[str]]:
 
 
 def workflow_files(client: Client, repo: str) -> list[str]:
-    default = client.get(f"/repos/{repo}")["default_branch"]
+    default = integration_branch(client, repo)
     tree = client.get(f"/repos/{repo}/git/trees/{default}?recursive=1")
     return [
         entry["path"]
@@ -84,14 +84,32 @@ def workflow_files(client: Client, repo: str) -> list[str]:
     ]
 
 
+def integration_branch(client: Client, repo: str) -> str:
+    """Branch that pull requests must target.
+
+    The promotion policy rejects a feature branch that opens against `main`, so
+    repositories that keep a `dev` integration branch must receive this pull
+    request there and promote it like any other change.
+    """
+    for candidate in ("dev", "develop"):
+        try:
+            client.get(f"/repos/{repo}/git/ref/heads/{candidate}")
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                continue
+            raise
+        return candidate
+    return client.get(f"/repos/{repo}")["default_branch"]
+
+
 def refresh_repository(client: Client, repo: str, target_sha: str, apply: bool) -> dict:
-    default = client.get(f"/repos/{repo}")["default_branch"]
-    head = client.get(f"/repos/{repo}/git/ref/heads/{default}")["object"]["sha"]
+    base = integration_branch(client, repo)
+    head = client.get(f"/repos/{repo}/git/ref/heads/{base}")["object"]["sha"]
 
     updates: list[tuple[str, str, str]] = []
     changes: list[str] = []
     for path in workflow_files(client, repo):
-        contents = client.get(f"/repos/{repo}/contents/{path}?ref={default}")
+        contents = client.get(f"/repos/{repo}/contents/{path}?ref={base}")
         text = base64.b64decode(contents["content"]).decode("utf-8")
         new_text, changed = rewrite_pins(text, target_sha)
         if changed:
@@ -126,6 +144,16 @@ def refresh_repository(client: Client, repo: str, target_sha: str, apply: bool) 
         [
             "This pull request was created by an AI agent (OpenHands) on behalf of the user.",
             "",
+            "### Feature -> dev promotion checklist",
+            "",
+            "- [x] Scope: reusable-workflow pins only; no source change.",
+            "- [x] Tests: the caller's own CI runs the pinned workflows unchanged.",
+            "- [x] Docs: none needed.",
+            "- [x] Changelog: CI maintenance.",
+            "- [x] Residue: none.",
+            "- [x] Rollback: revert this pull request.",
+            f"- [x] Consumers: every workflow in this repository that calls `Conxian/.github`.",
+            "",
             f"Moves the reusable-workflow pins to `{target_sha}` (current `Conxian/.github` `main`).",
             "",
             "```",
@@ -138,7 +166,7 @@ def refresh_repository(client: Client, repo: str, target_sha: str, apply: bool) 
     status, payload = client.request("POST", f"/repos/{repo}/pulls", {
         "title": TITLE,
         "head": BRANCH,
-        "base": default,
+        "base": base,
         "body": body,
     })
     result["pr"] = payload.get("html_url") if status < 300 else f"failed: HTTP {status}"
