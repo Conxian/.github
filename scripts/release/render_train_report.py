@@ -72,7 +72,7 @@ def render_report(
 
     if not dispatch_enabled:
         lines += [
-            "> Cross-repository actions are disabled because `ORG_AUTOMATION_TOKEN` is not set.",
+            "> Cross-repository actions are disabled because `ORG_RECONCILE_PAT` is not set.",
             "> The report is read-only until that secret exists.",
             "",
         ]

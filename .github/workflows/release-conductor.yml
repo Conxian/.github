@@ -63,7 +63,7 @@ jobs:
         shell: bash
         env:
           # Read access across the organisation is enough for collection.
-          GH_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.ORG_RECONCILE_PAT || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p results
@@ -93,7 +93,7 @@ jobs:
       - name: Render the report
         shell: bash
         env:
-          DISPATCH_ENABLED: ${{ secrets.ORG_AUTOMATION_TOKEN != '' }}
+          DISPATCH_ENABLED: ${{ secrets.ORG_RECONCILE_PAT != '' }}
         run: |
           set -euo pipefail
           args=(--results results --train tooling/release-train.json --out "$RUNNER_TEMP/report.md")
@@ -130,11 +130,11 @@ jobs:
         if: ${{ inputs.dispatch_release_please }}
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN }}
+          GH_TOKEN: ${{ secrets.ORG_RECONCILE_PAT }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::warning::ORG_AUTOMATION_TOKEN is not set; skipping dispatch."
+            echo "::warning::ORG_RECONCILE_PAT is not set; skipping dispatch."
             exit 0
           fi
           python3 - <<'PY' > due.tsv

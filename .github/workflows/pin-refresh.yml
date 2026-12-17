@@ -31,12 +31,12 @@ jobs:
         working-directory: tooling
         shell: bash
         env:
-          ORG_AUTOMATION_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN }}
+          ORG_RECONCILE_PAT: ${{ secrets.ORG_RECONCILE_PAT }}
           APPLY_INPUT: ${{ inputs.apply }}
         run: |
           set -euo pipefail
-          if [ -z "${ORG_AUTOMATION_TOKEN:-}" ]; then
-            echo "::warning::ORG_AUTOMATION_TOKEN is not set; pin refresh needs write access to the caller repositories and was skipped."
+          if [ -z "${ORG_RECONCILE_PAT:-}" ]; then
+            echo "::warning::ORG_RECONCILE_PAT is not set; pin refresh needs write access to the caller repositories and was skipped."
             exit 0
           fi
           args=(--train release-train.json)
