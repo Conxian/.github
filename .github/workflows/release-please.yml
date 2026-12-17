@@ -1,0 +1,98 @@
+name: Release Please
+
+on:
+  workflow_call:
+    inputs:
+      release_type:
+        description: release-please release type used when no config file is supplied
+        required: false
+        type: string
+        default: 'simple'
+      config_file:
+        description: Path to release-please-config.json
+        required: false
+        type: string
+        default: 'release-please-config.json'
+      manifest_file:
+        description: Path to .release-please-manifest.json
+        required: false
+        type: string
+        default: '.release-please-manifest.json'
+      target_branch:
+        description: Branch release-please reads and opens pull requests against
+        required: false
+        type: string
+        default: 'main'
+      skip_github_release:
+        description: Create the tag but leave the GitHub release to release-standard.yml
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      release_token:
+        description: Token release-please uses. Falls back to GITHUB_TOKEN.
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  release-please:
+    name: Open or update the release pull request
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the configuration exists
+        shell: bash
+        env:
+          CONFIG_FILE: ${{ inputs.config_file }}
+          MANIFEST_FILE: ${{ inputs.manifest_file }}
+        run: |
+          set -euo pipefail
+          test -f "${CONFIG_FILE}" || {
+            echo "::error::${CONFIG_FILE} is missing. A repository joins the release schedule by adding it; see Conxian/.github docs/release-schedule.md."
+            exit 1
+          }
+          test -f "${MANIFEST_FILE}" || {
+            echo "::error::${MANIFEST_FILE} is missing. Commit the manifest with the current released version."
+            exit 1
+          }
+
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        with:
+          token: ${{ secrets.release_token || secrets.GITHUB_TOKEN }}
+          config-file: ${{ inputs.config_file }}
+          manifest-file: ${{ inputs.manifest_file }}
+          target-branch: ${{ inputs.target_branch }}
+          # The tag is the trigger for release-standard.yml, which builds,
+          # attests, signs and only then publishes. release-please must not
+          # create the GitHub release itself, or two paths would race to
+          # publish the same version.
+          skip-github-release: ${{ inputs.skip_github_release }}
+
+      - name: Summarise
+        if: ${{ always() }}
+        shell: bash
+        env:
+          RELEASES_CREATED: ${{ steps.release.outputs.releases_created }}
+          PRS: ${{ steps.release.outputs.prs }}
+          PR: ${{ steps.release.outputs.pr }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### release-please"
+            echo ""
+            echo "- releases_created: \`${RELEASES_CREATED:-false}\`"
+            echo "- tag_name: \`${TAG:-none}\`"
+            echo "- pr: \`${PR:-none}\`"
+            echo "- prs: \`${PRS:-[]}\`"
+            if [ -n "${TAG:-}" ]; then
+              echo ""
+              echo "Tag pushed. \`release-standard.yml\` now builds and publishes it;"
+              echo "the \`release\` environment approval is the last human step."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

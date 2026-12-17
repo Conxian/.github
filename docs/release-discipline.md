@@ -60,6 +60,28 @@ An exception must record:
 
 Review the repository's class and any exemption when its purpose, audience, distribution channel, compatibility contract, deployment model, or artifact set changes; when version signals diverge; or at least every six months while an exception remains active. Security-sensitive details must use the private reporting path rather than a public exception issue.
 
+## Deprecation and end of life
+
+A version is deprecated when it is announced as going away; it reaches end of life when it stops
+receiving fixes. Both are release events and follow the schedule in `release-schedule.md`.
+
+| Class | Deprecate in | Remove in | Minimum notice |
+| --- | --- | --- | --- |
+| Public API of a library or SDK | a MINOR | the next MAJOR | 90 days, or one MAJOR cycle |
+| Gateway HTTP route or OpenAPI operation | a MINOR, with the successor documented | a MAJOR, or the next route revision | 90 days |
+| CLI flag or environment variable | a MINOR | a MAJOR | 60 days |
+| On-chain or settlement interface | a MINOR, with the migration path in the changelog | never silently: a removal requires a governance decision | 180 days |
+| BOS artefact or document schema | a MINOR | a MAJOR | 30 days |
+
+Rules:
+
+1. A deprecation is announced in the release notes of the version that introduces it, naming the
+   successor and the removal version.
+2. The deprecated surface keeps working until the removal version. It does not degrade first.
+3. A security fix may shorten the window, but it must still be announced, and the reason is stated.
+4. Removing a surface without a prior deprecation announcement is a release defect, not a
+   versioning choice. It is recorded the same way as a broken release.
+
 ## Portfolio pins
 
 The retained organization-pin target from the canonical [#48 decision](https://github.com/Conxian/.github/issues/48#issuecomment-5078201839), with the since-retired `Conxian` repository removed, is, in order:

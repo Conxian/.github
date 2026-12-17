@@ -76,6 +76,16 @@ on:
         required: false
         type: boolean
         default: false
+      mark_latest:
+        description: Mark the published release as the latest release
+        required: false
+        type: boolean
+        default: true
+      allow_published_release_reuse:
+        description: Exit successfully when the tag already has a published release
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -313,41 +323,93 @@ jobs:
             release-manifest.json.sha256
           if-no-files-found: error
 
-      - name: Create or update GitHub Release
+      - name: Create or update the draft release
         if: inputs.dry_run == false
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          ALLOW_REUSE: ${{ inputs.allow_published_release_reuse }}
         run: |
           set -euo pipefail
-          if gh release view '${{ inputs.tag }}' >/dev/null 2>&1; then
-            gh release upload '${{ inputs.tag }}' \
-              release-dist/* release-manifest.json release-manifest.json.sha256 --clobber
-            if [ -s release-notes.md ]; then
-              gh release edit '${{ inputs.tag }}' --notes-file release-notes.md
-            fi
-          else
-            NOTES=(--generate-notes)
-            if [ -s release-notes.md ]; then
-              NOTES=(--notes-file release-notes.md)
-            fi
-            gh release create '${{ inputs.tag }}' \
-              release-dist/* release-manifest.json release-manifest.json.sha256 \
-              --title '${{ inputs.tag }}' "${NOTES[@]}"
-          fi
+          state=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null || echo "absent")
+          case "$state" in
+            absent)
+              NOTES=(--generate-notes)
+              if [ -s release-notes.md ]; then
+                NOTES=(--notes-file release-notes.md)
+              fi
+              gh release create "$RELEASE_TAG" \
+                release-dist/* release-manifest.json release-manifest.json.sha256 \
+                --draft --title "$RELEASE_TAG" "${NOTES[@]}"
+              ;;
+            true)
+              # A draft is mutable on purpose: re-running a failed build may
+              # replace its assets. A published release is not.
+              gh release upload "$RELEASE_TAG" \
+                release-dist/* release-manifest.json release-manifest.json.sha256 --clobber
+              if [ -s release-notes.md ]; then
+                gh release edit "$RELEASE_TAG" --notes-file release-notes.md
+              fi
+              ;;
+            false)
+              if [ "$ALLOW_REUSE" = "true" ]; then
+                echo "::notice::$RELEASE_TAG already has a published release; nothing to do."
+                exit 0
+              fi
+              echo "::error::$RELEASE_TAG already has a published release. Published releases are immutable; cut a new version instead of re-publishing this one."
+              exit 1
+              ;;
+          esac
 
-      - name: Verify published release
+      - name: Verify the draft before publishing
         if: inputs.dry_run == false
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          gh release view '${{ inputs.tag }}' --json assets --jq '.assets[].name'
-          gh attestation verify "release-dist/sbom-${{ inputs.tag }}.cdx.json" \
+          python3 .release-tooling/scripts/release/verify_release_assets.py \
+            --tag "$RELEASE_TAG" \
+            --dist release-dist \
+            --manifest release-manifest.json
+          gh attestation verify "release-dist/sbom-${RELEASE_TAG}.cdx.json" \
             --repo '${{ github.repository }}'
           cosign verify-blob \
-            --bundle "release-dist/sbom-${{ inputs.tag }}.cdx.json.sigstore.json" \
+            --bundle "release-dist/sbom-${RELEASE_TAG}.cdx.json.sigstore.json" \
             --certificate-identity-regexp '^https://github.com/Conxian/.github/.github/workflows/release-standard.yml@' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            "release-dist/sbom-${{ inputs.tag }}.cdx.json"
+            "release-dist/sbom-${RELEASE_TAG}.cdx.json"
+
+      - name: Publish the draft release
+        if: inputs.dry_run == false
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          MARK_LATEST: ${{ inputs.mark_latest }}
+        run: |
+          set -euo pipefail
+          args=(--draft=false)
+          if [ "$MARK_LATEST" = "true" ]; then
+            args+=(--latest)
+          fi
+          gh release edit "$RELEASE_TAG" "${args[@]}"
+
+      - name: Verify the published release
+        if: inputs.dry_run == false
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --json tagName,isDraft,assets \
+            --jq '"published \(.tagName) draft=\(.isDraft) assets=\(.assets|length)"'
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'
+          python3 .release-tooling/scripts/release/verify_release_assets.py \
+            --tag "$RELEASE_TAG" \
+            --dist release-dist \
+            --manifest release-manifest.json \
+            --published

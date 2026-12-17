@@ -1,0 +1,64 @@
+name: Releases Dashboard
+
+# Regenerates RELEASES.md weekly and opens a pull request with the diff.
+
+on:
+  schedule:
+    - cron: '0 5 * * 1' # Monday 05:00 UTC, before the conductor report
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    name: Refresh RELEASES.md
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the schedule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+
+      - name: Render the table
+        working-directory: tooling
+        shell: bash
+        env:
+          ORG_AUTOMATION_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release/render_releases.py --train release-train.json --out RELEASES.md
+
+      - name: Open or update the pull request
+        working-directory: tooling
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch="automation/releases-dashboard"
+          if git diff --quiet -- RELEASES.md && [ -f RELEASES.md ]; then
+            echo "RELEASES.md is unchanged; nothing to open."
+            exit 0
+          fi
+          git config user.name "openhands"
+          git config user.email "openhands@all-hands.dev"
+          git checkout -B "$branch"
+          git add RELEASES.md
+          git commit -m "docs(release): refresh RELEASES.md"
+          git push --force origin "$branch"
+          existing=$(gh pr list --repo "$REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing" ]; then
+            gh pr create --repo "$REPOSITORY" \
+              --base main --head "$branch" \
+              --title "docs(release): refresh RELEASES.md" \
+              --body "This pull request was created by an AI agent (OpenHands) on behalf of the user.
+
+          Regenerated from the live release state of every repository in \`release-train.json\`.
+          Review the diff; a version changing here without a corresponding release is a bug."
+          else
+            echo "PR #$existing already open; branch updated."
+          fi

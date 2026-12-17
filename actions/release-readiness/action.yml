@@ -1,0 +1,72 @@
+name: Release readiness
+description: Decide whether a repository is ready to release, and say what is missing.
+
+inputs:
+  repo:
+    description: Repository in owner/name form
+    required: true
+  cadence_days:
+    description: Days between releases for this repository's track
+    required: false
+    default: '14'
+  branch:
+    description: Release branch
+    required: false
+    default: main
+  title:
+    description: Heading used in the rendered markdown
+    required: false
+    default: Release readiness
+  token:
+    description: Token with read access to the repository
+    required: true
+
+outputs:
+  verdict:
+    description: One of blocked, ready, due, waiting, idle, ok
+    value: ${{ steps.evaluate.outputs.verdict }}
+  due:
+    description: '"true" when the repository is past its cadence'
+    value: ${{ steps.evaluate.outputs.due }}
+  report:
+    description: Path to the rendered markdown table
+    value: ${{ steps.evaluate.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Evaluate readiness
+      id: evaluate
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_CADENCE: ${{ inputs.cadence_days }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_TITLE: ${{ inputs.title }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        python3 "$ACTION_PATH/release_readiness.py" \
+          --repo "$INPUT_REPO" \
+          --cadence-days "$INPUT_CADENCE" \
+          --branch "$INPUT_BRANCH" \
+          --json > "$RUNNER_TEMP/readiness.json"
+        ACTION_PATH="$ACTION_PATH" INPUT_TITLE="$INPUT_TITLE" \
+        python3 - "$RUNNER_TEMP/readiness.json" "$GITHUB_OUTPUT" "$RUNNER_TEMP/readiness.md" <<'PY'
+        import json
+        import os
+        import sys
+
+        sys.path.insert(0, os.environ["ACTION_PATH"])
+        from release_readiness import render  # noqa: E402
+
+        payload = json.load(open(sys.argv[1], encoding="utf-8"))
+        result = payload["result"]
+        with open(sys.argv[3], "w", encoding="utf-8") as handle:
+            handle.write(render([result], os.environ["INPUT_TITLE"]) + "\n")
+        with open(sys.argv[2], "a", encoding="utf-8") as handle:
+            handle.write(f"verdict={result['verdict']}\n")
+            handle.write(f"due={'true' if result['due'] else 'false'}\n")
+            handle.write(f"report={sys.argv[3]}\n")
+        PY
