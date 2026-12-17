@@ -77,9 +77,9 @@ def compare(
     return problems
 
 
-def fetch_release(repository: str, tag: str, token: str) -> dict:
-    request = urllib.request.Request(
-        f"{API}/repos/{repository}/releases/tags/{tag}",
+def _release_request(url: str, token: str) -> urllib.request.Request:
+    return urllib.request.Request(
+        url,
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
@@ -87,8 +87,35 @@ def fetch_release(repository: str, tag: str, token: str) -> dict:
             "User-Agent": "conxian-release-assets",
         },
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+
+
+def fetch_release(repository: str, tag: str, token: str) -> dict:
+    """Return the release for ``tag``, drafts included.
+
+    ``GET /releases/tags/{tag}`` answers 404 for a draft, so a check that runs
+    between "create the draft" and "publish the draft" could never pass. Fall
+    back to the release list, which does return drafts.
+    """
+    try:
+        with urllib.request.urlopen(
+            _release_request(f"{API}/repos/{repository}/releases/tags/{tag}", token),
+            timeout=30,
+        ) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+
+    with urllib.request.urlopen(
+        _release_request(f"{API}/repos/{repository}/releases?per_page=100", token),
+        timeout=30,
+    ) as response:
+        releases = json.load(response)
+
+    for release in releases:
+        if release.get("tag_name") == tag:
+            return release
+    raise SystemExit(f"no release found for {tag}")
 
 
 def self_test() -> None:
