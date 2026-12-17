@@ -421,11 +421,20 @@ jobs:
           MARK_LATEST: ${{ inputs.mark_latest }}
         run: |
           set -euo pipefail
-          args=(--draft=false)
+          # Immutable releases refuse to promote a draft onto a tag that already
+          # exists ("tag_name was used by an immutable release"). Create the
+          # published release instead, from the assets that were just verified.
+          title="$RELEASE_TAG"
+          draft_state="$(gh release view "$RELEASE_TAG" --json isDraft,name --jq '"'"'\(.isDraft) \(.name)'"'"')"
+          if [ "${draft_state%% *}" = "true" ]; then
+            title="${draft_state#* }"
+            gh release delete "$RELEASE_TAG" --yes --cleanup-tag=false
+          fi
+          args=(--verify-tag --title "$title" --notes-file release-dist/RELEASE_NOTES.md)
           if [ "$MARK_LATEST" = "true" ]; then
             args+=(--latest)
           fi
-          gh release edit "$RELEASE_TAG" "${args[@]}"
+          gh release create "$RELEASE_TAG" release-dist/* "${args[@]}"
 
       - name: Verify the published release
         if: inputs.dry_run == false
