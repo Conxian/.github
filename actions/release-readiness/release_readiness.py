@@ -217,7 +217,10 @@ def evaluate(
         reasons.append(
             f"{snapshot.get('commits_since_release')} commits on main since the last release"
         )
-        actions.append("dispatch release-please, or merge the changes that were meant to ship")
+        actions.append(
+            "check the release-please run on main: it opens a pull request only when a "
+            "feat, fix or perf commit landed since the last tag"
+        )
 
     manifest_version = snapshot.get("manifest_version")
     last_tag = (last.get("tag") or "").lstrip("v")

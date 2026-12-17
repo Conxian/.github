@@ -16,7 +16,7 @@ from release_readiness import VERDICT_ORDER, render  # noqa: E402
 VERDICT_TEXT = {
     "blocked": "Something is red. Fix it or the repository sits out this train.",
     "ready": "A green release pull request is waiting to be merged.",
-    "due": "Past cadence with unreleased commits. release-please should be opening a pull request.",
+    "due": "Past cadence. release-please opens a pull request when a feat, fix or perf commit landed since the last tag; if none did, there is nothing to bump.",
     "waiting": "A release pull request exists but is not green or not ready.",
     "idle": "Past cadence but nothing to ship. No action.",
     "ok": "Inside cadence. No action.",
