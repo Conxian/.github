@@ -1,0 +1,55 @@
+name: All Required Checks
+
+# One status to require in branch protection. It fails if any check on the
+# commit failed and waits for the rest to finish before deciding.
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: Commit to evaluate. Defaults to the triggering commit.
+        required: false
+        type: string
+        default: ''
+      ignore:
+        description: Comma-separated check names to ignore
+        required: false
+        type: string
+        default: ''
+      wait_minutes:
+        description: How long to wait for other checks to finish
+        required: false
+        type: number
+        default: 25
+
+permissions:
+  contents: read
+  checks: read
+  actions: read
+
+jobs:
+  all-required-checks:
+    name: All required checks complete
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the aggregator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Conxian/.github
+          path: .release-tooling
+          fetch-depth: 1
+
+      - name: Wait for checks and decide
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ inputs.sha || github.sha }}
+          IGNORE: ${{ inputs.ignore }}
+          WAIT_MINUTES: ${{ inputs.wait_minutes }}
+        run: |
+          set -euo pipefail
+          python3 .release-tooling/scripts/release/verify_required_checks.py \
+            --sha "$TARGET_SHA" \
+            --repository "$GITHUB_REPOSITORY" \
+            --ignore "$IGNORE" \
+            --wait-minutes "$WAIT_MINUTES"

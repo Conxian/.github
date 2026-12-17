@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "timezone": "UTC",
+  "notes": "Machine-readable copy of docs/release-schedule.md. The conductor reads this file; change both together.",
+  "tracks": {
+    "library": {
+      "cadence_days": 14,
+      "version_scheme": "semver",
+      "description": "Libraries and SDKs, fortnightly train"
+    },
+    "runtime": {
+      "cadence_days": 31,
+      "version_scheme": "semver",
+      "description": "Gateway and nexus, monthly minor train"
+    },
+    "application": {
+      "cadence_days": 31,
+      "version_scheme": "semver",
+      "description": "Wallet, monthly, aligned to the Play track"
+    },
+    "platform": {
+      "cadence_days": 31,
+      "version_scheme": "semver",
+      "description": "Platform, monthly"
+    },
+    "governance": {
+      "cadence_days": 31,
+      "version_scheme": "calver",
+      "description": "BOS artifact, monthly, CalVer YYYY.MM.N"
+    }
+  },
+  "repositories": [
+    {
+      "repo": "Conxian/lib-conxian-core",
+      "track": "library",
+      "release_workflow": "release-please.yml",
+      "release_type": "rust"
+    },
+    {
+      "repo": "Conxian/conxius-enclave-sdk",
+      "track": "library",
+      "release_workflow": "release-please.yml",
+      "release_type": "rust"
+    },
+    {
+      "repo": "Conxian/conxian_market",
+      "track": "library",
+      "release_workflow": "release-please.yml",
+      "release_type": "node"
+    },
+    {
+      "repo": "Conxian/conxian-gateway",
+      "track": "runtime",
+      "release_workflow": "release-please.yml",
+      "release_type": "rust"
+    },
+    {
+      "repo": "Conxian/conxian-nexus",
+      "track": "runtime",
+      "release_workflow": "release-please.yml",
+      "release_type": "node"
+    },
+    {
+      "repo": "Conxian/conxius-wallet",
+      "track": "application",
+      "release_workflow": "release-please.yml",
+      "release_type": "node"
+    },
+    {
+      "repo": "Conxian/conxius-platform",
+      "track": "platform",
+      "release_workflow": "release-please.yml",
+      "release_type": "node"
+    },
+    {
+      "repo": "Conxian/conxian-business",
+      "track": "governance",
+      "release_workflow": "release-please.yml",
+      "release_type": "simple"
+    }
+  ],
+  "exempt": [
+    {
+      "repo": "Conxian/conxian-labs-site",
+      "reason": "static site, continuous deploy, no releases"
+    },
+    {
+      "repo": "Conxian/conxian-org-site",
+      "reason": "static site, continuous deploy, no releases"
+    },
+    {
+      "repo": "Conxian/conxian.github.io",
+      "reason": "static site, continuous deploy, no releases"
+    },
+    {
+      "repo": "Conxian/.github",
+      "reason": "governance repository, continuous, no releases"
+    },
+    {
+      "repo": "Conxian/.github-private",
+      "reason": "governance repository, continuous, no releases"
+    },
+    {
+      "repo": "Conxian/governance-provider",
+      "reason": "internal provider, released with the platform"
+    },
+    {
+      "repo": "Conxian/conxian-tenant0-access",
+      "reason": "access helper, released with the platform"
+    }
+  ]
+}

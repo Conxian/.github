@@ -1,0 +1,162 @@
+name: Release Conductor
+
+# The release brain. It answers one question per repository: can the train
+# leave, and if not, what is missing. It reports into a single issue, nudges
+# release-please where a release is overdue, and never merges or approves.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Monday 06:00 UTC, ahead of the Tuesday train
+  workflow_dispatch:
+    inputs:
+      dispatch_release_please:
+        description: Dispatch release-please for repositories that are due
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: release-conductor
+  cancel-in-progress: false
+
+jobs:
+  conduct:
+    name: Evaluate the release train
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the schedule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+
+      - name: Validate the schedule
+        working-directory: tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          train = json.loads(pathlib.Path("release-train.json").read_text())
+          tracks = train["tracks"]
+          problems = []
+          for entry in train["repositories"]:
+              if entry["track"] not in tracks:
+                  problems.append(f"{entry['repo']}: unknown track {entry['track']}")
+              if "/" not in entry["repo"]:
+                  problems.append(f"{entry['repo']}: expected owner/name")
+          if problems:
+              print("::error::release-train.json is invalid")
+              for problem in problems:
+                  print(f"::error::{problem}")
+              sys.exit(1)
+          print(f"schedule ok: {len(train['repositories'])} repositories, {len(train['exempt'])} exempt")
+          PY
+
+      - name: Collect readiness
+        shell: bash
+        env:
+          # Read access across the organisation is enough for collection.
+          GH_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          python3 - <<'PY' > repos.tsv
+          import json
+          import pathlib
+
+          train = json.loads(pathlib.Path("tooling/release-train.json").read_text())
+          tracks = train["tracks"]
+          for entry in train["repositories"]:
+              cadence = tracks[entry["track"]]["cadence_days"]
+              print(f"{entry['repo']}\t{cadence}")
+          PY
+          while IFS=$'\t' read -r repo cadence; do
+            name="${repo#Conxian/}"
+            echo "::group::${repo}"
+            if ! python3 tooling/actions/release-readiness/release_readiness.py \
+              --repo "$repo" --cadence-days "$cadence" --json > "results/${name}.json"; then
+              echo "::warning::readiness collection failed for ${repo}"
+              echo "{\"result\":{\"repo\":\"${repo}\",\"verdict\":\"blocked\",\"due\":false,\"age_days\":null,\"cadence_days\":${cadence},\"reasons\":[\"readiness collection failed\"],\"actions\":[\"check token access to the repository\"]}}" \
+                > "results/${name}.json"
+            fi
+            echo "::endgroup::"
+          done < repos.tsv
+          find results -name '*.json' -printf '.' | wc -c
+
+      - name: Render the report
+        shell: bash
+        env:
+          DISPATCH_ENABLED: ${{ secrets.ORG_AUTOMATION_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          args=(--results results --train tooling/release-train.json --out "$RUNNER_TEMP/report.md")
+          if [ "${DISPATCH_ENABLED}" = "true" ]; then
+            args+=(--dispatch-enabled)
+          fi
+          python3 tooling/scripts/release/render_train_report.py "${args[@]}"
+          {
+            echo "### Release train"
+            echo ""
+            cat "$RUNNER_TEMP/report.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the report as one issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --label release-train --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            gh label create release-train --repo "$GITHUB_REPOSITORY" \
+              --description "Release conductor report" --color 1D76DB >/dev/null 2>&1 || true
+            gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "Release train status" \
+              --label release-train \
+              --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/report.md"
+          fi
+
+      - name: Nudge release-please where a release is overdue
+        if: ${{ inputs.dispatch_release_please }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::warning::ORG_AUTOMATION_TOKEN is not set; skipping dispatch."
+            exit 0
+          fi
+          python3 - <<'PY' > due.tsv
+          import json
+          import pathlib
+
+          train = json.loads(pathlib.Path("tooling/release-train.json").read_text())
+          workflows = {entry["repo"]: entry.get("release_workflow", "release-please.yml")
+                       for entry in train["repositories"]}
+          for path in sorted(pathlib.Path("results").glob("*.json")):
+              result = json.loads(path.read_text())["result"]
+              if result["verdict"] == "due":
+                  print(f"{result['repo']}\t{workflows.get(result['repo'], 'release-please.yml')}")
+          PY
+          count=0
+          while IFS=$'\t' read -r repo workflow; do
+            [ -n "${repo:-}" ] || continue
+            echo "dispatching ${workflow} in ${repo}"
+            if gh workflow run "${workflow}" --repo "$repo" --ref main; then
+              count=$((count + 1))
+            else
+              echo "::warning::could not dispatch ${workflow} in ${repo}"
+            fi
+          done < due.tsv
+          echo "dispatched ${count} release-please run(s)"
