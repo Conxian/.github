@@ -272,6 +272,13 @@ jobs:
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          # Pinned on purpose. The installer defaults to whatever cosign is
+          # newest, and cosign 3.x changed keyless verification, so
+          # `verify-blob` here failed with `Error: verifying with issuer
+          # "sigstore.dev"` on a bundle that cosign 2.x verifies. Pin the
+          # signer/verifier pair so a release cannot change behaviour under us.
+          cosign-release: 'v2.6.0'
 
       - name: Sign SBOM
         shell: bash
