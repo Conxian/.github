@@ -8,6 +8,8 @@ carry only their own baseline data.
 - A new duplicate package appears in `Cargo.lock` without a baseline entry.
 - A known duplicate gains a new version.
 - A signing/key-handling package leaves its approved version boundary.
+- Two versions of a first-party package resolve at once without a recorded
+  exception.
 - `bitcoin` leaves the stable `0.32.x` line (0.33 is beta-only upstream).
 
 The baseline records a default version, a reason, and a removal condition for
@@ -56,6 +58,18 @@ Existing gates stay separate and complementary:
    ```
 
 4. Pin the action or workflow to a full commit SHA. Do not use `@main`.
+
+## First-party packages
+
+`lib-conxian-core` and `conxius-enclave-sdk` are published by this organisation,
+so their version moves on every release. Pinning it here failed every release PR
+of the package itself — the gate compared the new version against the last
+released one. The gate therefore does not pin them.
+
+What it still enforces is that a consumer does not silently resolve two of
+them. A deliberate compatibility contract (for example, publishing against
+`2.0.17` while development tracks `2.1.0`) must be recorded in the repository
+baseline, both as a duplicate in `packages` and in `crypto_allow`.
 
 ## Per-repo crypto exceptions
 

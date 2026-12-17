@@ -28,11 +28,14 @@ LOCK_PATH = Path("Cargo.lock")
 CRYPTO_ALLOWED: dict[str, set[str]] = {
     "secp256k1": {"0.29.100", "0.30.0", "0.31.1", "0.33.1"},
     "musig2": {"0.4.1"},
-    "conxius-enclave-sdk": {"2.1.0"},
-    "lib-conxian-core": {"0.3.3"},
 }
 # Not every Rust repo consumes every signing package.
-OPTIONAL_CRYPTO = {"musig2", "conxius-enclave-sdk", "lib-conxian-core"}
+OPTIONAL_CRYPTO = {"musig2"}
+
+# Packages this organisation publishes. Their version moves on every release, so
+# pinning it here failed every release PR of the package itself. What still has
+# to hold is that a consumer resolves exactly one of them.
+FIRST_PARTY_PACKAGES = frozenset({"lib-conxian-core", "conxius-enclave-sdk"})
 BITCOIN_PREFIX = "0.32."
 
 GENERIC_REASON = "transitive duplicate; parent crates pin different majors"
@@ -100,6 +103,18 @@ def check(lock: dict, baseline: dict) -> list[str]:
         if unexpected:
             errors.append(
                 f"{name}: unexpected {unexpected}; the signing boundary allows {sorted(allowed)}"
+            )
+
+    for name in sorted(FIRST_PARTY_PACKAGES):
+        found = package_versions(lock).get(name, [])
+        if len(found) < 2:
+            continue
+        declared = set(extra_crypto.get(name, []))
+        undeclared = [version for version in found if version not in declared]
+        if len(undeclared) != 1:
+            errors.append(
+                f"{name}: {found} resolve at the same time; keep one version, or "
+                f"record the extra ones in crypto_allow (declared: {sorted(declared)})"
             )
 
     bitcoin = package_versions(lock).get("bitcoin", [])
@@ -185,17 +200,33 @@ def self_test() -> int:
     allowed_crypto["crypto_allow"] = {"secp256k1": ["0.34.0"]}
     assert not check(bad_crypto, allowed_crypto), "expected a recorded exception to pass"
 
-    compat_sdk = {
+    old_sdk = {
         "package": [
             {"name": "secp256k1", "version": "0.33.1"},
             {"name": "bitcoin", "version": "0.32.102"},
             {"name": "conxius-enclave-sdk", "version": "2.0.17"},
         ]
     }
-    assert check(compat_sdk, baseline), "expected the old SDK to fail globally"
-    sdk_exception = dict(baseline)
-    sdk_exception["crypto_allow"] = {"conxius-enclave-sdk": ["2.0.17"]}
-    assert not check(compat_sdk, sdk_exception), "expected the recorded SDK exception to pass"
+    assert not check(old_sdk, baseline), "a single first-party version must pass"
+
+    split_sdk = {
+        "package": [
+            {"name": "secp256k1", "version": "0.33.1"},
+            {"name": "bitcoin", "version": "0.32.102"},
+            {"name": "conxius-enclave-sdk", "version": "2.1.0"},
+            {"name": "conxius-enclave-sdk", "version": "2.2.0"},
+        ]
+    }
+    assert check(split_sdk, baseline), "expected an undeclared first-party split to fail"
+
+    declared_split = dict(baseline)
+    declared_split["packages"] = dict(baseline["packages"])
+    declared_split["packages"]["conxius-enclave-sdk"] = {
+        "allowed": ["2.1.0", "2.2.0"],
+        "default": "2.2.0",
+    }
+    declared_split["crypto_allow"] = {"conxius-enclave-sdk": ["2.1.0"]}
+    assert not check(split_sdk, declared_split), "expected a declared split to pass"
 
     bad_bitcoin = {"package": [{"name": "bitcoin", "version": "0.33.0-beta"}]}
     assert check(bad_bitcoin, baseline), "expected beta bitcoin to fail"

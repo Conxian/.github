@@ -208,13 +208,16 @@ jobs:
       - name: Create source archive
         if: inputs.artifact_paths == ''
         shell: bash
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           mkdir -p release-dist
           git archive --format=tar.gz \
-            --prefix="${{ github.event.repository.name }}-${{ inputs.tag }}/" \
-            -o "release-dist/${{ github.event.repository.name }}-${{ inputs.tag }}.tar.gz" \
-            '${{ inputs.tag }}'
+            --prefix="${REPO_NAME}-${RELEASE_TAG}/" \
+            -o "release-dist/${REPO_NAME}-${RELEASE_TAG}.tar.gz" \
+            "$RELEASE_TAG"
 
       - name: Enforce custody/routing boundary
         shell: bash
