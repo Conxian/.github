@@ -88,7 +88,7 @@ jobs:
             fi
             echo "::endgroup::"
           done < repos.tsv
-          ls results | wc -l
+          find results -name '*.json' -printf '.' | wc -c
 
       - name: Render the report
         shell: bash

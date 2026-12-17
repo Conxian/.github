@@ -32,18 +32,18 @@ jobs:
         shell: bash
         env:
           ORG_AUTOMATION_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN }}
-          APPLY: ${{ inputs.apply }}
+          APPLY_INPUT: ${{ inputs.apply }}
         run: |
           set -euo pipefail
           if [ -z "${ORG_AUTOMATION_TOKEN:-}" ]; then
             echo "::warning::ORG_AUTOMATION_TOKEN is not set; pin refresh needs write access to the caller repositories and was skipped."
             exit 0
           fi
-          apply=""
-          if [ "${APPLY}" != "false" ]; then
-            apply="--apply"
+          args=(--train release-train.json)
+          if [ "${APPLY_INPUT}" != "false" ]; then
+            args+=(--apply)
           fi
-          python3 scripts/release/refresh_workflow_pins.py --train release-train.json $apply | tee "$RUNNER_TEMP/pins.txt"
+          python3 scripts/release/refresh_workflow_pins.py "${args[@]}" | tee "$RUNNER_TEMP/pins.txt"
           {
             echo "### Workflow pin refresh"
             echo '```'
