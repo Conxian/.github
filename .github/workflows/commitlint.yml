@@ -49,6 +49,9 @@ jobs:
           EXTRA_SCOPES: ${{ inputs.extra_scopes }}
         run: |
           set -euo pipefail
+          # The rules are inlined rather than extending @commitlint/config-conventional:
+          # that package and the CLI version independently, and a pinned pair that does
+          # not exist fails the job with ETARGET instead of linting anything.
           python3 - "$EXTRA_SCOPES" <<'PY'
           import json
           import sys
@@ -63,11 +66,19 @@ jobs:
                   scopes.append(scope)
 
           config = {
-              "extends": ["@commitlint/config-conventional"],
               "rules": {
+                  "type-enum": [2, "always", [
+                      "build", "chore", "ci", "docs", "feat", "fix",
+                      "perf", "refactor", "revert", "style", "test",
+                  ]],
+                  "type-case": [2, "always", "lower-case"],
+                  "type-empty": [2, "never"],
+                  "scope-case": [2, "always", "lower-case"],
+                  "subject-empty": [2, "never"],
+                  "subject-full-stop": [2, "never", "."],
+                  "subject-case": [2, "never", ["upper-case", "pascal-case"]],
                   "header-max-length": [2, "always", 100],
                   "body-max-line-length": [1, "always", 200],
-                  "subject-case": [2, "never", ["upper-case", "pascal-case"]],
                   "scope-enum": [1, "always", scopes],
               },
           }
@@ -109,7 +120,6 @@ jobs:
           set -euo pipefail
           printf '%s\n' "${PR_TITLE}" |
             npx --yes --package @commitlint/cli@19.6.1 \
-              --package @commitlint/config-conventional@19.6.1 \
               commitlint --config commitlint.config.json
 
       - name: Lint commits in the pull request
@@ -127,7 +137,5 @@ jobs:
           # Squash merges carry the pull request title into main, so the title
           # check above is the one that protects the changelog. The range check
           # keeps individual commits readable for reviewers.
-          npx --yes --package @commitlint/cli@19.6.1 \
-            --package @commitlint/config-conventional@19.6.1 \
-            commitlint --config commitlint.config.json \
+          npx --yes --package @commitlint/cli@19.6.1 commitlint --config commitlint.config.json \
             --from "${BASE_SHA}" --to "${HEAD_SHA}" --verbose
