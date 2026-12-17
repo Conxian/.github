@@ -369,7 +369,7 @@ jobs:
               ;;
           esac
 
-      - name: Verify the draft before publishing
+      - name: Verify the draft assets before publishing
         if: inputs.dry_run == false
         shell: bash
         env:
@@ -381,11 +381,31 @@ jobs:
             --tag "$RELEASE_TAG" \
             --dist release-dist \
             --manifest release-manifest.json
+
+      - name: Verify the SBOM attestation
+        if: inputs.dry_run == false
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          # The build job lives in this reusable workflow, so the attestation signer is
+          # Conxian/.github, not the caller. gh checks signer == repo unless told.
           gh attestation verify "release-dist/sbom-${RELEASE_TAG}.cdx.json" \
-            --repo '${{ github.repository }}'
+            --repo '${{ github.repository }}' \
+            --signer-repo Conxian/.github
+
+      - name: Verify the SBOM signature
+        if: inputs.dry_run == false
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          cosign version
           # Fulcio's job_workflow_ref names the reusable workflow file at the pinned
           # commit, e.g. Conxian/.github/.github/workflows/release-standard.yml@<sha>.
-          cosign version
           cosign verify-blob \
             --bundle "release-dist/sbom-${RELEASE_TAG}.cdx.json.sigstore.json" \
             --certificate-identity-regexp "^https://github[.]com/Conxian/[.]github/[.]github/workflows/release-standard[.]yml@" \
