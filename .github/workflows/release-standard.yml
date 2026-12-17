@@ -61,6 +61,16 @@ on:
         required: false
         type: boolean
         default: true
+      require_main_ancestry:
+        description: Fail unless the tagged commit is reachable from the release branch
+        required: false
+        type: boolean
+        default: true
+      release_branch:
+        description: Branch the release tag must descend from when require_main_ancestry is set
+        required: false
+        type: string
+        default: 'main'
       dry_run:
         description: Build, SBOM, attest, and sign without creating a release
         required: false
@@ -105,6 +115,21 @@ jobs:
             echo "::error::Release tags must be annotated (git tag -a)."
             exit 1
           }
+
+      - name: Verify tag is on the release branch
+        if: inputs.require_main_ancestry
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A tag is not authority on its own: only publish commits that were
+          # already reviewed on the release branch. Mirrors conxian-gateway's
+          # own release.yml, which the shared path previously lacked.
+          BRANCH='${{ inputs.release_branch }}'
+          git fetch --no-tags origin "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+          if ! git merge-base --is-ancestor HEAD "origin/${BRANCH}"; then
+            echo "::error::Release tag ${{ inputs.tag }} is not reachable from origin/${BRANCH}."
+            exit 1
+          fi
 
       - name: Check out release tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
