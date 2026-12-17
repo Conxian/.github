@@ -25,7 +25,7 @@ jobs:
         working-directory: tooling
         shell: bash
         env:
-          ORG_AUTOMATION_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN }}
+          ORG_RECONCILE_PAT: ${{ secrets.ORG_RECONCILE_PAT }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail

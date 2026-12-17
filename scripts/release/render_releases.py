@@ -111,9 +111,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default="RELEASES.md")
     args = parser.parse_args(argv)
 
-    token = os.environ.get("ORG_AUTOMATION_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get("ORG_RECONCILE_PAT") or os.environ.get("GITHUB_TOKEN")
     if not token:
-        raise SystemExit("ORG_AUTOMATION_TOKEN or GITHUB_TOKEN is required")
+        raise SystemExit("ORG_RECONCILE_PAT or GITHUB_TOKEN is required")
 
     train = json.load(open(args.train, encoding="utf-8"))
     tracks = train["tracks"]

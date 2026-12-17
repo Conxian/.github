@@ -95,3 +95,22 @@ A repository joins the schedule when it has:
 
 Item 6 is the one that fails silently: an environment that only allows protected branches rejects
 every tag-triggered release. Check it when onboarding a repository.
+
+## 8. Credentials
+
+The release automation reuses what the organisation already has. Nothing here needs a new token.
+
+| Need | Existing credential | Where it is documented |
+|---|---|---|
+| Cross-repository reads, dispatch, `gh pr merge --admin` in the conductor and pin refresh | `ORG_RECONCILE_PAT` org secret | `conxian-tenant0-access/PAT_ROTATION.md` |
+| Opening the release pull request and pushing the version commit | `RELEASE_PLEASE_TOKEN` where it exists, else the workflow `GITHUB_TOKEN` | this document, §7 |
+| Signing release artifacts | none — Sigstore keyless via `id-token: write` | `release-standard.yml` |
+| Registry publish | `CARGO_REGISTRY_TOKEN` / `NPM_TOKEN` repository secrets, unchanged | each repository |
+
+`ORG_RECONCILE_PAT` is the org PAT. The organisation rejects classic PATs older than 30 days, so
+rotation is a standing task, not a one-off. A second org token would double that task and give the
+org two credentials to revoke in an incident, so do not mint one.
+
+Release signing needs no vault entry: keyless signing binds the artifact to the workflow identity.
+If a repository ever needs a long-lived signing key, it belongs in the sealed vault
+(`conxian-tenant0-access`, see `docs/VAULT_ONBOARDING.md`), not in a new repository secret.

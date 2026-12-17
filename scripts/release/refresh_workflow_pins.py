@@ -179,9 +179,9 @@ def main(argv: list[str] | None = None) -> int:
         self_test()
         return 0
 
-    token = os.environ.get("ORG_AUTOMATION_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get("ORG_RECONCILE_PAT") or os.environ.get("GITHUB_TOKEN")
     if not token:
-        raise SystemExit("ORG_AUTOMATION_TOKEN or GITHUB_TOKEN is required")
+        raise SystemExit("ORG_RECONCILE_PAT or GITHUB_TOKEN is required")
     client = Client(token)
 
     target = args.target_sha or client.get("/repos/Conxian/.github/commits/main")["sha"]
