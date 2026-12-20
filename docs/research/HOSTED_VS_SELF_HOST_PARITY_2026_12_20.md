@@ -1,11 +1,25 @@
-# Hosted vs self-host parity — current offers scored
+# Hosted vs self-host parity — refreshed scorecard (v2)
 
-> **Status:** Review | **Date:** 2026-12-20 | **Owner:** product / openness
-> **Rule:** `docs/governance/OPENNESS_CHARTER_2026_12_20.md` §9. Charge for the service, never for permission.
-> **Method:** repo/issue/doc evidence only; `?` means the repository does not yet prove it.
-> A score of `?` is an evidence gap, not a pass.
+> **Status:** Review v2 (refreshed from code) | **Date:** 2026-12-20 | **Evidence:** `conxian-gateway@3026ca6`
+> **Rule:** `docs/governance/OPENNESS_CHARTER_2026_12_20.md` §9 — charge for the service, never for permission.
+> **Legend:** ✅ holds · ⚠️ partial/needs work · ❌ fails · ? unproven · N/A not a public service.
+> A `?` is an evidence gap, not a pass.
 
-Legend: ✅ holds · ⚠️ partial/needs work · ❌ fails · ? unproven · N/A not a public service.
+## What changed since v1
+
+v1 was built from issue text. v2 is built from the code at `3026ca6`. Corrections:
+
+- `/nwc/relay` and `/agent/propose` are **`AuthPlane::ManagedKey`**, not "admin-only". The old `#2312`
+  reference is dead (404) and is removed.
+- `#1116` (closed 2026-12-01) and `#1055` (closed 2026-12-12) are **closed**. The verifier is no
+  longer a hard stub: `verify_bitvm_attestation` checks an attestation against operator-configured
+  `BITVM_TRUSTED_VERIFIERS` and fails closed when none are set (`zkc.rs:156`). Settlement remains
+  **proposal-only** and trusts an off-gateway verifier.
+- `#2114` and `#509` were not gateway issues; removed. Self-host is confirmed by the
+  `sovereign-node` lane in `docker-compose.yml` and by #549 (open).
+- The public floor is real but narrow: `billing/quote`, `billing/subscribe`, `billing/verify` and
+  `billing/fee-report` are `AuthPlane::Public`; `PUBLIC_ROUTES` is health + chains RPC. There is
+  **no `/inference` route** yet.
 
 ## The seven tests
 
@@ -19,55 +33,84 @@ Legend: ✅ holds · ⚠️ partial/needs work · ❌ fails · ? unproven · N/A
 
 ## Scorecard
 
-| Offer | 1 Protocol | 2 Export | 3 Self-host | 4 No withheld fn | 5 No KYC public | 6 Competing hosts | 7 Sec parity | Verdict |
-|:---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:---|
-| **Managed gateway** (`managed-gateway-endpoint`) | ✅ OpenAPI/MIT | ? | ✅ docker-compose #549 | ⚠️ managed extras | ⚠️ card rails KYC (#1348) | ✅ MIT | ? | **Amber** — document export; split KYC to managed |
-| **Metered relay** (`/nwc/relay`) | ✅ NWC | ? | ❌ no self-host path | ❌ admin-only (#2312) | ⚠️ | ? | ? | **Red** — gate |
-| **Settlement ops** (`/agent/propose`) | ✅ | ? | ⚠️ enclave SDK MIT, TEE hardware | ⚠️ proposal-only (#1116) | ✅? | ? | ? | **Amber/Red** — verifier + self-host unclear |
-| **BOS** | N/A internal | N/A | N/A | N/A | N/A | N/A | N/A | **N/A** — private by design |
-| **Inference** (proposed) | ✅ L402/OpenAI | ✅ receipts | ✅ mesh-llm/Skippy | ✅ by design | ✅ L402 public | ✅ | ✅ by design | **Green (design)** — not built |
-| **Enclave KMaaS** (#509) | ✅ | ? | ⚠️ hardware dependency | ⚠️ | ⚠️ | ? | ? | **Amber** |
-| **ERP / Platform** | ✅ MIT | ⚠️ ERPNext export | ✅ | ✅ | ⚠️ | ✅ | ? | **Amber** |
+| Offer | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Verdict | Evidence |
+|:---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:---|:---|
+| **Managed gateway** | ✅ | ? | ✅ | ⚠️ | ⚠️ | ✅ | ? | **Amber** | OpenAPI/MIT; `docker-compose.yml` sovereign-node; #549; public billing routes |
+| **Metered relay** `/nwc/relay` | ✅ | ? | ❌ | ❌ | ⚠️ | ? | ? | **Red** | `route_registry.rs:345` ManagedKey; `mint_managed_key` (MoR store) |
+| **Settlement ops** `/agent/propose` + `/agent/settle` | ✅ | ? | ⚠️ | ⚠️ | ✅? | ? | ? | **Amber** (upgraded) | ManagedKey; `verify_bitvm_attestation` + `BITVM_TRUSTED_VERIFIERS`, fail-closed |
+| **BOS** | N/A | N/A | N/A | N/A | N/A | N/A | N/A | **N/A** | internal by design |
+| **Inference** (proposed) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **Green (design)** | no route yet; L402 + mesh-llm/Skippy design |
+| **Enclave KMaaS** | ✅ | ? | ⚠️ | ⚠️ | ⚠️ | ? | ? | **Amber** | MIT SDK; hardware dependency |
+| **ERP / Platform** | ✅ | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ? | **Amber** | MIT/ERPNext; export + KYC boundary |
 
-## What each verdict means
+## Offer notes
 
-**Managed gateway — Amber.** The gateway is MIT and self-hostable (#549), so tests 1, 3, 6 hold.
-The gaps are evidence: no documented data-export path (2), and card rails carry KYC (#1348) that must
-stay on the managed/compliance tier and never leak onto the L402 public path (5). Test 7 needs a
-written patch-parity policy.
+### Managed gateway — Amber
 
-**Metered relay — Red.** #2312 records `/nwc/relay` as admin-only (401 for customers) and there is no
-documented self-host path. As it stands it is a gate, not a service. Either publish a self-host NWC
-relay path or label it explicitly as a managed-only convenience.
+The base gateway is self-hostable: `docker-compose.yml` ships a `sovereign-node` lane, and #549 tracks
+the reference regtest stack. Public billing (`/billing/quote`, `/billing/subscribe`, `/billing/verify`)
+and the fee meter (`/billing/fee-report`) are `AuthPlane::Public`, so a payer can price and start a
+subscription without an account.
 
-**Settlement ops — Amber/Red.** The enclave SDK is MIT, but the TEE hardware and the proposal-only
-settlement (#1116) mean a self-hoster cannot yet reproduce the trust claim. This is the same
-verification gap as Openness invariant #4. Fix #1055/#975 before calling it a service.
+Gaps: no documented data-export path (test 2); `/agent/*` is `ManagedKey`-only (test 4 — allowed only
+if labelled as managed); card rails carry KYC (#1348) that must not leak onto the L402 public path
+(test 5); no written patch-parity policy (test 7).
 
-**BOS — N/A.** Internal business operations are private by design; the openness tests apply to
-public protocol surfaces, not to the company's own back office.
+### Metered relay `/nwc/relay` — Red
 
-**Inference — Green by design.** L402 public floor, OpenAI-compatible, mesh-llm/Skippy self-host,
-receipts exportable, no KYC on the floor, security parity by design. The verdict is design-only until
-Phase 1 lands (#2870).
+`route_registry.rs:345` mounts it as `AuthPlane::ManagedKey`. The key is minted by
+`mint_managed_key` (`paystack_checkout.rs:501`) from the MoR key store
+(`MOR_WEBHOOK_DATABASE_URL`), i.e. by Conxian's paid checkout. There is no public or documented
+self-host relay path. As it stands it is a **managed-tier gate**, not a service with a self-host
+alternative. Either publish a self-host NWC relay path or label it explicitly managed-only.
 
-**Enclave KMaaS — Amber.** Open SDK, but hardware dependency and unclear export/security parity.
-Document the self-host hardware path and the patch policy.
+### Settlement ops `/agent/propose` + `/agent/settle` — Amber (upgraded)
 
-**ERP / Platform — Amber.** MIT platform and ERPNext are self-hostable; export and the KYC boundary
-need documenting.
+The old "hard stub" claim is stale. `verify_bitvm_attestation` (`zkc.rs:156`) verifies an attestation
+against operator-configured `BITVM_TRUSTED_VERIFIERS` and fails closed when none are set. The gateway
+does not re-implement BitVM2; it trusts an off-gateway verifier. `/agent/propose` is proposal-only
+("never moves funds") and both routes are `ManagedKey`. Self-hosters can configure their own trusted
+verifier, but the route still needs a Conxian-issued managed key. Upgrade: document the self-host
+verifier config and a self-issue key path; #975 (protocol fee) remains open.
 
-## Evidence gaps to close (in order)
+### BOS — N/A
 
-1. **Data export** for managed gateway, relay, enclave, ERP — a documented export command and test.
-2. **Self-host path** for the metered relay — or an honest "managed-only" label.
-3. **KYC boundary** — a test that the L402 public path works with no tenant and no KYC.
-4. **Security parity** — a written policy that security fixes ship to self-hosters at the same time,
-   with a release-note field that proves it.
-5. **Settlement verifier** — #1055/#975 before settlement ops is called a service.
+Internal business operations are private by design; the openness tests apply to public protocol
+surfaces, not the company's back office.
 
-## How to keep this current
+### Inference — Green (design)
 
-Re-score on every release. A new offer cannot be published until it has a row here. The
-`verify_openness.py` gate covers code-level violations (R1–R4); this matrix covers the product-level
-parity the gate cannot see.
+No `/inference` route exists yet. The design satisfies all seven tests: L402 public floor,
+OpenAI-compatible API, mesh-llm/Skippy self-host, exportable receipts, no KYC on the floor, competing
+hosts, security parity. Verdict is design-only until Phase 1 (#2870) lands.
+
+### Enclave KMaaS — Amber
+
+Open MIT SDK, but hardware dependency (TEE/StrongBox) and unproven export/patch parity. Document the
+self-host hardware path and the patch policy.
+
+### ERP / Platform — Amber
+
+MIT platform and ERPNext are self-hostable; data export and the KYC boundary need documenting.
+
+## Upgrade actions (ordered)
+
+1. **Metered relay (Red → Amber):** publish a self-host NWC relay path, or label `/nwc/relay` managed-only in the offer catalogue.
+2. **Managed keys (Amber → Green):** document a self-issue/local key-store path so `/agent/*` is not a Conxian gate; today the key is minted by the MoR checkout.
+3. **Data export:** add a documented export command/endpoint for gateway, relay, enclave and ERP tenant data (test 2).
+4. **Security parity:** publish a written policy that security fixes ship to self-hosters at the same time, with a release-note field that proves it (test 7).
+5. **Settlement:** document `BITVM_TRUSTED_VERIFIERS` for self-host and the off-gateway trust assumption; track #975 for the protocol fee.
+6. **Inference:** keep the design; build Phase 1 (#2870).
+
+## Evidence index
+
+- `internal/api/src/route_registry.rs:335` — `/agent/propose`, `AuthPlane::ManagedKey`, "proposal-only; never moves funds".
+- `internal/api/src/route_registry.rs:345` — `/nwc/relay`, `AuthPlane::ManagedKey`.
+- `internal/api/src/route_registry.rs:776` — `/agent/settle`, `AuthPlane::ManagedKey`.
+- `internal/api/src/route_registry.rs:807` — `PUBLIC_ROUTES` = health, health/live, health/ready, chains/rpc.
+- `internal/api/src/route_registry.rs:580` — `PUBLIC_BILLING_ROUTES` = quote, subscribe, verify.
+- `internal/api/src/route_registry.rs:667` — `PUBLIC_FEE_ROUTES` = fee-report GET/POST.
+- `internal/api/src/paystack_checkout.rs:501` — `mint_managed_key` via the MoR key store.
+- `internal/compliance/src/zkc.rs:156` — `verify_bitvm_attestation` + `BITVM_TRUSTED_VERIFIERS`, fail-closed.
+- `docker-compose.yml` — `sovereign-node` self-host lane.
+- Issues: #549 open (reference compose), #975 open (protocol fee), #1116 closed, #1055 closed.
