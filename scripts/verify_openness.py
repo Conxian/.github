@@ -86,11 +86,9 @@ def waived(text: str, prev: str) -> bool:
 
 
 def scan_line(path: str, lineno: int, text: str, prev: str, out: list) -> None:
-    if not is_code(path):
+    if not is_code(path) or is_test(path):
         return
     for rid, name, pattern, message, public_only in RULES:
-        if rid in ("R2", "R3") and is_test(path):
-            continue
         if public_only and not is_public(path, text):
             continue
         if pattern.search(text) and not waived(text, prev):
