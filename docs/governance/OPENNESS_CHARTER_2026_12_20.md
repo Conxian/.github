@@ -76,9 +76,10 @@ date, rationale, and the approving issue.
 
 ## 7. Current state (2026-12-20)
 
-See `docs/research/ORG_OPENNESS_REVIEW_2026_12_20.md`. Summary: **Amber with two Reds** —
-verification (#4) and public-mesh gating (#2). The charter is the control that closes the gap;
-#1167 is the structural prerequisite.
+See `docs/research/ORG_OPENNESS_REVIEW_2026_12_20.md`. Summary: **Amber, with one Red
+(verification #4) and two Amber/Red (public-mesh gating #2, censorship resistance #8).** The
+charter is the control that closes the gap; #1167 is the structural prerequisite. The refreshed
+offer-level scorecard is `docs/research/HOSTED_VS_SELF_HOST_PARITY_2026_12_20.md` (v2, `3026ca6`).
 
 ## 8. Stewardship, not ownership (the #1167 gap)
 
