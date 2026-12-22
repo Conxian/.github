@@ -58,6 +58,11 @@ jobs:
         run: python3 scripts/verify_compose_env_templates.py
       - name: Verify Submodule Secret Filenames
         run: python3 scripts/verify_submodule_secret_filenames.py
+      - name: Verify Openness Charter
+        run: |
+          python3 scripts/verify_openness.py --self-test
+          python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
+          python3 scripts/verify_openness.py --check
       - name: Generate Coverage Report
         run: python3 scripts/lightning_coverage_report.py
       - name: Run Lightning Coverage Gate

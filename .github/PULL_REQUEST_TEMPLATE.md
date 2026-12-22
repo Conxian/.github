@@ -7,6 +7,7 @@
 - [ ] I assessed whether this change affects security posture, threat model, or governance controls.
 - [ ] I verified no secrets, tokens, private keys, or sensitive internal data were introduced.
 - [ ] I updated documentation/policies (`SECURITY.md`, `SUPPORT.md`, `CONTRIBUTING.md`, templates, workflows, `release.yml`) where required.
+- [ ] I confirmed this change respects the [Openness Charter](../docs/governance/OPENNESS_CHARTER_2026_12_20.md): no KYC/allowlist/token/simulated proof on the public path.
 - [ ] If sensitive files changed, I requested and obtained required CODEOWNERS review.
 - [ ] I linked the tracking issue (for example, `CON-176`).
 
