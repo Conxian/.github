@@ -43,7 +43,6 @@ The retained target follows the canonical [#48 decision](https://github.com/Conx
 | 2 | [conxian-gateway](https://github.com/Conxian/conxian-gateway) | Integration path for external systems and service connectivity. |
 | 3 | [conxius-enclave-sdk](https://github.com/Conxian/conxius-enclave-sdk) | Security SDK for hardware-secured execution environments. |
 | 4 | [conxian-labs-site](https://github.com/Conxian/conxian-labs-site) | Portfolio entry point and public information surface. |
-| 5 | [conxian.github.io](https://github.com/Conxian/conxian.github.io) | Documentation hub, after its basic metadata cleanup under [#53](https://github.com/Conxian/.github/issues/53). |
 
 At the 2026-07-25 snapshot, the live organization pins were only `Conxian`, then `.github`. This recommendation does not claim that the target pins have been applied.
 

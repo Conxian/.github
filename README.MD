@@ -19,7 +19,8 @@ Active. This repository serves as the source of truth for organization-wide gove
 ## Ecosystem Hub
 
 The public information hub is **[conxian-labs.com](https://www.conxian-labs.com/)**. The
-`conxian.github.io` documentation index remains live at <https://conxian.github.io>.
+former `conxian.github.io` documentation index was **deleted on 2026-12-22**; its content is
+superseded by [conxian-org-site](https://conxian.org) and [conxian-labs-site](https://www.conxian-labs.com).
 
 ---
 
@@ -53,8 +54,8 @@ Conxian Labs builds infrastructure for the public Conxian ecosystem. Our strateg
 - **Marketplace:** [conxian_market](https://github.com/Conxian/conxian_market): discovery, settlement, and escrow for autonomous AI labor.
 - **Governance:** [conxian-business](https://github.com/Conxian/conxian-business): public-safe BOS governance and CI/CD orchestration.
 
-Retired repositories (`Conxian`, `conxian_ui`, `conxius-orbit`) are no longer live surfaces.
-`conxian.github.io` remains a live documentation index (Pages returned HTTP 200 on 2026-12-20); it is a secondary index, not a production status board.
+Retired repositories (`Conxian`, `conxian_ui`, `conxius-orbit`, `conxian.github.io`) are no longer live surfaces.
+`conxian.github.io` was archived on 2026-11-02, then reactivated. It was **deleted on 2026-12-22** so it cannot return.
 
 ---
 
