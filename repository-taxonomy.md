@@ -50,7 +50,7 @@ No longer live surfaces; retained here only so historical references resolve.
 - `Conxian`: Former Stacks-native protocol repository (deleted).
 - `conxian_ui`: Former public application interface (deleted).
 - `conxius-orbit`: Former ecosystem coordination and deployment tooling (deleted; superseded by `conxius-platform`).
-- `conxian.github.io`: Former public documentation hub (**archived** 2026-11-01; the org Pages surface is retired — production authority is `conxian-labs-site` on Render).
+- `conxian.github.io`: Public documentation index (not archived; GitHub Pages live). Production authority for the corporate surface remains `conxian-labs-site`.
 
 ## Public/private rule
 
