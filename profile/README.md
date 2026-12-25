@@ -22,7 +22,7 @@ Company operations, legal work, financial administration, and other sensitive in
 | --- | --- | --- |
 | Shared protocol libraries | [lib-conxian-core](https://github.com/Conxian/lib-conxian-core) | Reusable deterministic primitives and shared ecosystem logic |
 | Enclave SDK | [conxius-enclave-sdk](https://github.com/Conxian/conxius-enclave-sdk) | SDK for hardware-secured execution environments (beta/conditional) |
-| Wallet | [conxius-wallet](https://github.com/Conxian/conxius-wallet) | Sovereign wallet and reference client |
+| Reference client | [conxius-wallet](https://github.com/Conxian/conxius-wallet) | Reference client and integration blueprint: demonstrates SDK signing, Gateway anchoring and Nexus verification end to end. Not the primary commercial product |
 | Gateway | [conxian-gateway](https://github.com/Conxian/conxian-gateway) | Middleware and integration surface |
 | Nexus | [conxian-nexus](https://github.com/Conxian/conxian-nexus) | Universal-chain observation, verification, and proof layer |
 | Platform | [conxius-platform](https://github.com/Conxian/conxius-platform) | Control plane, orchestration, and environment scaffolding |
@@ -35,16 +35,24 @@ Retired repositories `Conxian`, `conxian_ui`, and `conxius-orbit` are no longer 
 
 ## Pinned repositories (recommended order)
 
-The retained target follows the canonical [#48 decision](https://github.com/Conxian/.github/issues/48#issuecomment-5078201839). Applying it is a manual organization-administrator action. The `Conxian` repository from that decision has since been retired, so it is no longer a pin target.
+Infrastructure leads. The order below was revised on 2026-12-25 by the ownership review that settled
+what Conxian-Labs sells: deterministic primitives, cross-repo contracts and verifiers, with the
+reference client as evidence that the layers compose. It supersedes the order in the
+[#48 decision](https://github.com/Conxian/.github/issues/48#issuecomment-5078201839), where the wallet
+led because it was then treated as the entry point to the ecosystem. The `Conxian` repository from
+that decision has since been retired, so it is no longer a pin target.
 
 | Order | Repository | Rationale |
 | --- | --- | --- |
-| 1 | [conxius-wallet](https://github.com/Conxian/conxius-wallet) | End-user wallet and sovereign reference client. |
-| 2 | [conxian-gateway](https://github.com/Conxian/conxian-gateway) | Integration path for external systems and service connectivity. |
-| 3 | [conxius-enclave-sdk](https://github.com/Conxian/conxius-enclave-sdk) | Security SDK for hardware-secured execution environments. |
-| 4 | [conxian-labs-site](https://github.com/Conxian/conxian-labs-site) | Portfolio entry point and public information surface. |
+| 1 | [conxian-gateway](https://github.com/Conxian/conxian-gateway) | The contract an external system integrates against: ISO 20022, anchors, billing. |
+| 2 | [conxian-nexus](https://github.com/Conxian/conxian-nexus) | Produces the state-transition circuit and the conformance vector every other surface consumes. |
+| 3 | [conxius-enclave-sdk](https://github.com/Conxian/conxius-enclave-sdk) | Signing and attestation primitives, and the third independent consumer of that vector. |
+| 4 | [lib-conxian-core](https://github.com/Conxian/lib-conxian-core) | Deterministic primitives the layers above depend on. |
+| 5 | [conxius-wallet](https://github.com/Conxian/conxius-wallet) | Reference client and integration blueprint — the proof, not the product. |
 
-At the 2026-07-25 snapshot, the live organization pins were only `Conxian`, then `.github`. This recommendation does not claim that the target pins have been applied.
+Applying pins is a manual organization-administrator action; no API sets them. At the 2026-12-25
+check only `.github` was pinned, so no repository from this list is currently on the organization
+front page.
 
 ## Public repo standards
 
