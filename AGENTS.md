@@ -18,6 +18,25 @@ Org-wide defaults for AI agents working across the Conxian ecosystem. This is th
   agent guidance, linked issues and the newest canonical KB checkpoint. Older
   continuity notes are dated evidence and must not override newer verified state.
 
+## Doctrine and canon (read before adding a principle)
+
+- **Doctrines are registered in the portfolio canon**: `conxian-business/docs/CANON.md`. It orders
+  five layers — law, then the canon's ten articles, then scoped doctrines, then one source per
+  topic, then evidence — and it names which document wins when two disagree.
+- **Two rules resolve almost every apparent conflict**: *law beats doctrine always*, and *scope
+  beats seniority*. Most "contradictions" are two documents governing different surfaces.
+- **Scope three surfaces and do not borrow language across them**: the **public mesh** (open,
+  permissionless, no account, sats-primary), the **managed tier** (contracted, priced, fiat), and
+  the **client engagement** (SOW, DPA, invoice). A statement true on one is often false on another.
+- **Never add a competing ethos, charter, vision or principles file.** Register what you write in
+  the canon, with the surface it governs, or it is not normative and may be deleted without a
+  decision. `conxian-business` enforces this in CI (`scripts/verify_canon.py`, workflow
+  `Doctrine canon`); the same rule applies here by convention.
+- **Layer 3 is single-source.** One price source, one claims register, one definition per term.
+  Quoting a price is not setting one.
+- **Describe the mechanism, never the legal status.** "Designed to meet POPIA §19" is defensible;
+  "POPIA compliant", "certified", "approved" are claims we cannot make.
+
 ## Non-negotiable rules
 - Never commit secrets, tokens, or keys; use org/repo secrets.
 - Do not modify branch-protection rulesets or org governance files without
